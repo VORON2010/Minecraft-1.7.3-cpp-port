@@ -1,4 +1,10 @@
 #include "world/entity/animal/Sheep.h"
+#include "world/entity/ai/PathNavigation.h"
+#include "util/Mth.h"
+#include "world/item/crafting/Recipes.h"
+#include "world/item/crafting/CraftingContainer.h"
+#include "world/entity/ai/Goals.h"
+#include "world/entity/ai/AnimalGoals.h"
 
 #include "world/entity/item/EntityItem.h"
 #include "world/entity/player/Player.h"
@@ -8,11 +14,77 @@
 #include "world/level/Level.h"
 #include "world/level/tile/ClothTile.h"
 
+const float Sheep::COLORS[16][3] = {
+	{1.0f, 1.0f, 1.0f}, {0.85f, 0.5f, 0.2f}, {0.7f, 0.3f, 0.85f}, {0.4f, 0.6f, 0.85f},
+	{0.9f, 0.9f, 0.2f}, {0.5f, 0.8f, 0.1f}, {0.95f, 0.5f, 0.65f}, {0.3f, 0.3f, 0.3f},
+	{0.6f, 0.6f, 0.6f}, {0.3f, 0.5f, 0.6f}, {0.5f, 0.25f, 0.7f}, {0.2f, 0.3f, 0.7f},
+	{0.4f, 0.3f, 0.2f}, {0.4f, 0.5f, 0.2f}, {0.6f, 0.2f, 0.2f}, {0.1f, 0.1f, 0.1f}
+};
+
 Sheep::Sheep(Level &level) : Animal(level)
 {
 	dataWatcher.addObject(16, static_cast<byte_t>(0));
 	textureName = u"/mob/sheep.png";
 	setSize(0.9f, 1.3f);
+	health = 8;
+	float speed = 0.23f;
+	getNavigation().setCanFloat(true);
+	goalSelector->addGoal(0, std::make_unique<FloatGoal>(*this));
+	goalSelector->addGoal(1, std::make_unique<PanicGoal>(*this, 0.38f));
+	goalSelector->addGoal(2, std::make_unique<BreedGoal>(*this, speed));
+	goalSelector->addGoal(3, std::make_unique<TemptGoal>(*this, 0.25f, Items::wheat->getShiftedIndex(), false));
+	goalSelector->addGoal(4, std::make_unique<FollowParentGoal>(*this, 0.25f));
+	auto eat = std::make_unique<EatTileGoal>(*this);
+	eatTileGoal = eat.get();
+	goalSelector->addGoal(5, std::move(eat));
+	goalSelector->addGoal(6, std::make_unique<RandomStrollGoal>(*this, speed));
+	goalSelector->addGoal(7, std::make_unique<LookAtPlayerGoal>(*this, [](Entity &) { return true; }, true, 6.0f));
+	goalSelector->addGoal(8, std::make_unique<RandomLookAroundGoal>(*this));
+}
+
+void Sheep::serverAiStep()
+{
+	eatAnimationTick = eatTileGoal->getEatAnimationTick();
+	Animal::serverAiStep();
+}
+
+void Sheep::handleEntityEvent(byte_t event)
+{
+	if (event == 10)
+		eatAnimationTick = 40;
+	else
+		Animal::handleEntityEvent(event);
+}
+
+float Sheep::getHeadEatPositionScale(float a) const
+{
+	if (eatAnimationTick <= 0)
+		return 0.0f;
+	if (eatAnimationTick >= 4 && eatAnimationTick <= 36)
+		return 1.0f;
+	return eatAnimationTick < 4 ? (eatAnimationTick - a) / 4.0f : -((eatAnimationTick - 40) - a) / 4.0f;
+}
+
+float Sheep::getHeadEatAngleScale(float a) const
+{
+	if (eatAnimationTick > 4 && eatAnimationTick <= 36)
+	{
+		float progress = ((eatAnimationTick - 4) - a) / 32.0f;
+		return Mth::PI / 5.0f + 0.21991149f * Mth::sin(progress * 28.7f);
+	}
+	return eatAnimationTick > 0 ? Mth::PI / 5.0f : xRot / (180.0f / Mth::PI);
+}
+
+void Sheep::ate()
+{
+	setSheared(false);
+	if (isBaby())
+	{
+		int_t grown = getAge() + 1200;
+		if (grown > 0)
+			grown = 0;
+		setAge(grown);
+	}
 }
 
 bool Sheep::interact(Player &player)
@@ -114,10 +186,21 @@ int_t Sheep::getRandomFleeceColor(Random &random)
 
 std::shared_ptr<Animal> Sheep::getBreedOffspring(Animal &partner)
 {
-	// 1.0: the lamb takes the colour of one of its parents
+	// 1.5.2 SheepEntity.makeChild: the parents' dyes go through the crafting recipes
 	auto child = std::make_shared<Sheep>(level);
-	Sheep *other = dynamic_cast<Sheep *>(&partner);
-	child->setFleeceColor(random.nextBoolean() || other == nullptr ? getFleeceColor() : other->getFleeceColor());
+	Sheep &other = static_cast<Sheep &>(partner);
+	int_t dyeA = 15 - getFleeceColor();
+	int_t dyeB = 15 - other.getFleeceColor();
+	struct TwoDyes : CraftingContainer
+	{
+		ItemInstance slots[2];
+		ItemInstance getItem(int_t x, int_t y) const override { return y == 0 && x >= 0 && x < 2 ? slots[x] : ItemInstance(); }
+	} dyes;
+	dyes.slots[0] = ItemInstance(Items::dyePowder->getShiftedIndex(), 1, dyeA);
+	dyes.slots[1] = ItemInstance(Items::dyePowder->getShiftedIndex(), 1, dyeB);
+	ItemInstance mixed = Recipes::getInstance().getItemFor(dyes);
+	int_t dye = !mixed.isEmpty() && mixed.itemID == Items::dyePowder->getShiftedIndex() ? static_cast<int_t>(mixed.itemDamage) : (level.random.nextBoolean() ? dyeA : dyeB);
+	child->setFleeceColor(15 - dye);
 	return child;
 }
 

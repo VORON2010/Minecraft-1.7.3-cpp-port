@@ -22,3 +22,9 @@ SheepFurModel::SheepFurModel() : QuadrupedModel(12, 0.0f)
 	leg4.addBox(-2.0f, 0.0f, -2.0f, 4, 6, 4, grow);
 	leg4.setPos(3.0f, 12.0f, -5.0f);
 }
+
+void SheepFurModel::setupAnim(float time, float r, float bob, float yRot, float xRot, float scale)
+{
+	QuadrupedModel::setupAnim(time, r, bob, yRot, xRot, scale);
+	head.xRot = headXRot;
+}

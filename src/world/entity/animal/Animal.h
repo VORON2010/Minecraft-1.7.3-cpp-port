@@ -20,6 +20,9 @@ public:
 	bool isBaby() override { return age < 0; }
 	bool isInLove() const { return inLove > 0; }
 	void setInLove() { inLove = 600; }
+	void resetLove() { inLove = 0; }
+	bool canBreedWith(Animal &other);
+	void aiStep() override;
 	bool interact(Player &player) override;
 	bool hurt(Entity *source, int_t dmg) override;
 	int_t getAmbientSoundInterval() override;

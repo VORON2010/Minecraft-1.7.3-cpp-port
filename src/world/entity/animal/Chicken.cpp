@@ -1,4 +1,8 @@
 #include "world/entity/animal/Chicken.h"
+#include "world/entity/ai/PathNavigation.h"
+#include "world/entity/player/Player.h"
+#include "world/entity/ai/Goals.h"
+#include "world/entity/ai/AnimalGoals.h"
 
 #include "world/item/Items.h"
 #include "world/item/Item.h"
@@ -8,9 +12,18 @@
 Chicken::Chicken(Level &level) : Animal(level)
 {
 	textureName = u"/mob/chicken.png";
-	setSize(0.3f, 0.4f);
+	setSize(0.3f, 0.7f);
 	health = 4;
 	eggTime = random.nextInt(6000) + 6000;
+	float speed = 0.25f;
+	goalSelector->addGoal(0, std::make_unique<FloatGoal>(*this));
+	goalSelector->addGoal(1, std::make_unique<PanicGoal>(*this, 0.38f));
+	goalSelector->addGoal(2, std::make_unique<BreedGoal>(*this, speed));
+	goalSelector->addGoal(3, std::make_unique<TemptGoal>(*this, 0.25f, Items::seeds->getShiftedIndex(), false));
+	goalSelector->addGoal(4, std::make_unique<FollowParentGoal>(*this, 0.28f));
+	goalSelector->addGoal(5, std::make_unique<RandomStrollGoal>(*this, speed));
+	goalSelector->addGoal(6, std::make_unique<LookAtPlayerGoal>(*this, [](Entity &) { return true; }, true, 6.0f));
+	goalSelector->addGoal(7, std::make_unique<RandomLookAroundGoal>(*this));
 }
 
 void Chicken::aiStep()

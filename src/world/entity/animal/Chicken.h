@@ -16,6 +16,8 @@ public:
 
 	Chicken(Level &level);
 	jstring getEncodeId() const override { return u"Chicken"; }
+	bool useNewAi() override { return true; }
+	int_t getMaxHealth() override { return 4; }
 	void aiStep() override;
 
 protected:

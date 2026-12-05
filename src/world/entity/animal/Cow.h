@@ -9,6 +9,8 @@ public:
 	std::shared_ptr<Animal> getBreedOffspring(Animal &partner) override;
 	Cow(Level &level);
 	jstring getEncodeId() const override { return u"Cow"; }
+	bool useNewAi() override { return true; }
+	int_t getMaxHealth() override { return 10; }
 	bool interact(Player &player) override;
 
 protected:

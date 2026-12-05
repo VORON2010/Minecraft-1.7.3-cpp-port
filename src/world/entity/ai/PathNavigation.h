@@ -136,6 +136,7 @@ public:
 	void setAvoidSun(bool value) { avoidSun = value; }
 	void setSpeed(float value) { speed = value; }
 	void setCanFloat(bool value) { canFloat = value; }
+	bool getCanFloat() const { return canFloat; }
 
 	std::shared_ptr<NavPath> createPath(double x, double y, double z);
 	bool moveTo(double x, double y, double z, float speed);

@@ -1,4 +1,7 @@
 #include "world/entity/animal/Pig.h"
+#include "world/entity/ai/PathNavigation.h"
+#include "world/entity/ai/Goals.h"
+#include "world/entity/ai/AnimalGoals.h"
 
 #include "world/entity/monster/PigZombie.h"
 #include "world/entity/player/Player.h"
@@ -13,6 +16,29 @@ Pig::Pig(Level &level) : Animal(level)
 	dataWatcher.addObject(16, static_cast<byte_t>(0));
 	textureName = u"/mob/pig.png";
 	setSize(0.9f, 0.9f);
+	getNavigation().setCanFloat(true);
+	float speed = 0.25f;
+	goalSelector->addGoal(0, std::make_unique<FloatGoal>(*this));
+	goalSelector->addGoal(1, std::make_unique<PanicGoal>(*this, 0.38f));
+	auto control = std::make_unique<ControlledByPlayerGoal>(*this, 0.34f);
+	controlGoal = control.get();
+	goalSelector->addGoal(2, std::move(control));
+	goalSelector->addGoal(3, std::make_unique<BreedGoal>(*this, speed));
+	goalSelector->addGoal(4, std::make_unique<TemptGoal>(*this, 0.3f, Items::carrotOnAStick->getShiftedIndex(), false));
+	goalSelector->addGoal(4, std::make_unique<TemptGoal>(*this, 0.3f, Items::carrot->getShiftedIndex(), false));
+	goalSelector->addGoal(5, std::make_unique<FollowParentGoal>(*this, 0.28f));
+	goalSelector->addGoal(6, std::make_unique<RandomStrollGoal>(*this, speed));
+	goalSelector->addGoal(7, std::make_unique<LookAtPlayerGoal>(*this, [](Entity &) { return true; }, true, 6.0f));
+	goalSelector->addGoal(8, std::make_unique<RandomLookAroundGoal>(*this));
+}
+
+bool Pig::canBeControlledByRider()
+{
+	Player *player = dynamic_cast<Player *>(rider.get());
+	if (player == nullptr)
+		return false;
+	ItemInstance *held = player->inventory.getSelected();
+	return held != nullptr && !held->isEmpty() && held->itemID == Items::carrotOnAStick->getShiftedIndex();
 }
 
 bool Pig::interact(Player &player)

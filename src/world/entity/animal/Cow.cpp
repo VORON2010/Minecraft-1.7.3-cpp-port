@@ -1,4 +1,7 @@
 #include "world/level/Level.h"
+#include "world/entity/ai/PathNavigation.h"
+#include "world/entity/ai/Goals.h"
+#include "world/entity/ai/AnimalGoals.h"
 #include "world/entity/animal/Cow.h"
 
 #include "world/entity/player/Player.h"
@@ -9,6 +12,15 @@ Cow::Cow(Level &level) : Animal(level)
 {
 	textureName = u"/mob/cow.png";
 	setSize(0.9f, 1.3f);
+	getNavigation().setCanFloat(true);
+	goalSelector->addGoal(0, std::make_unique<FloatGoal>(*this));
+	goalSelector->addGoal(1, std::make_unique<PanicGoal>(*this, 0.38f));
+	goalSelector->addGoal(2, std::make_unique<BreedGoal>(*this, 0.2f));
+	goalSelector->addGoal(3, std::make_unique<TemptGoal>(*this, 0.25f, Items::wheat->getShiftedIndex(), false));
+	goalSelector->addGoal(4, std::make_unique<FollowParentGoal>(*this, 0.25f));
+	goalSelector->addGoal(5, std::make_unique<RandomStrollGoal>(*this, 0.2f));
+	goalSelector->addGoal(6, std::make_unique<LookAtPlayerGoal>(*this, [](Entity &) { return true; }, true, 6.0f));
+	goalSelector->addGoal(7, std::make_unique<RandomLookAroundGoal>(*this));
 }
 
 bool Cow::interact(Player &player)

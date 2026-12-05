@@ -1,4 +1,5 @@
 #include "world/entity/animal/Animal.h"
+#include <typeinfo>
 
 #include <cmath>
 
@@ -50,6 +51,35 @@ void Animal::hearts(int_t count, bool moving)
 		level.addParticle(u"heart", x + random.nextFloat() * bbWidth * 2.0f - bbWidth, y + 0.5 + random.nextFloat() * bbHeight,
 			z + random.nextFloat() * bbWidth * 2.0f - bbWidth, xa, ya, za);
 	}
+}
+
+bool Animal::canBreedWith(Animal &other)
+{
+	if (&other == this || typeid(other) != typeid(*this))
+		return false;
+	return isInLove() && other.isInLove();
+}
+
+// 1.5.2 PassiveEntity.tickMovement and AnimalEntity.mobTick; the old AI does this in updateAi
+void Animal::aiStep()
+{
+	PathfinderMob::aiStep();
+	if (!useNewAi())
+		return;
+	if (age < 0)
+		++age;
+	else if (age > 0)
+		--age;
+	if (age != 0)
+		inLove = 0;
+	if (inLove > 0)
+	{
+		inLove--;
+		if (inLove % 10 == 0)
+			hearts(1, true);
+	}
+	else
+		loveTime = 0;
 }
 
 void Animal::updateAi()
