@@ -20,6 +20,7 @@ class IInventory;
 class SignTileEntity;
 class BrewingStandTileEntity;
 class Merchant;
+class BeaconTileEntity;
 
 class LocalPlayer : public Player
 {
@@ -67,6 +68,8 @@ public:
 	void startBrewing(std::shared_ptr<BrewingStandTileEntity> stand);
 	void startEnchanting(int_t x, int_t y, int_t z);
 	void startRepairing(int_t x, int_t y, int_t z);
+	void startBeacon(std::shared_ptr<BeaconTileEntity> beacon);
+	void openEditBookScreen(const ItemInstance &book);
 	// 1.5.2 openTraderMenu
 	void startTrading(Merchant &merchant, const jstring &name);
 	void startDispenser(std::shared_ptr<DispenserTileEntity> dispenser);

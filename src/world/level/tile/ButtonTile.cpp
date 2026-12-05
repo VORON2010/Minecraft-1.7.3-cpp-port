@@ -2,10 +2,12 @@
 
 #include "world/level/Level.h"
 #include "world/level/material/Material.h"
+#include "world/entity/projectile/EntityArrow.h"
+#include "world/phys/AABB.h"
 
 
 
-ButtonTile::ButtonTile(int_t id, int_t tex) : Tile(id, tex, Material::circuits())
+ButtonTile::ButtonTile(int_t id, int_t tex, bool wooden) : Tile(id, tex, Material::circuits()), wooden(wooden)
 {
 	setTicking(true);
 	updateCachedProperties();
@@ -110,11 +112,18 @@ void ButtonTile::attack(Level &level, int_t x, int_t y, int_t z, Player &player)
 void ButtonTile::tick(Level &level, int_t x, int_t y, int_t z, Random &random)
 {
 	(void)random;
+	if (level.isOnline)
+		return;
 	int_t data = level.getData(x, y, z);
 
 	
 	if ((data & 8) == 0)
 		return;
+	if (wooden)
+	{
+		updatePressed(level, x, y, z);
+		return;
+	}
 
 	
 	level.setData(x, y, z, data & ~8);
@@ -194,4 +203,51 @@ void ButtonTile::updateDefaultShape()
 	float height = 2.0f / 16.0f;
 	float depth = 2.0f / 16.0f;
 	setShape(0.5f - width, 0.5f - height, 0.5f - depth, 0.5f + width, 0.5f + height, 0.5f + depth);
+}
+void ButtonTile::entityInside(Level &level, int_t x, int_t y, int_t z, Entity &entity)
+{
+	(void)entity;
+	if (!level.isOnline && wooden && (level.getData(x, y, z) & 8) == 0)
+		updatePressed(level, x, y, z);
+}
+
+void ButtonTile::updatePressed(Level &level, int_t x, int_t y, int_t z)
+{
+	int_t data = level.getData(x, y, z);
+	int_t dir = data & 7;
+	bool pressed = (data & 8) != 0;
+	updateShape(level, x, y, z);
+	AABB box(x + xx0, y + yy0, z + zz0, x + xx1, y + yy1, z + zz1);
+	bool arrows = !level.getEntitiesOfCondition([](Entity &e) { return dynamic_cast<EntityArrow *>(&e) != nullptr; }, box).empty();
+	if (arrows && !pressed)
+	{
+		level.setData(x, y, z, dir | 8);
+		updateNeighbours(level, x, y, z, dir);
+		level.setTilesDirty(x, y, z, x, y, z);
+		level.playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"random.click", 0.3f, 0.6f);
+	}
+	if (!arrows && pressed)
+	{
+		level.setData(x, y, z, dir);
+		updateNeighbours(level, x, y, z, dir);
+		level.setTilesDirty(x, y, z, x, y, z);
+		level.playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"random.click", 0.3f, 0.5f);
+	}
+	if (arrows)
+		level.scheduleBlockUpdate(x, y, z, id, getTickDelay());
+}
+
+void ButtonTile::updateNeighbours(Level &level, int_t x, int_t y, int_t z, int_t dir)
+{
+	level.notifyBlocksOfNeighborChange(x, y, z, id);
+	if (dir == 1)
+		level.notifyBlocksOfNeighborChange(x - 1, y, z, id);
+	else if (dir == 2)
+		level.notifyBlocksOfNeighborChange(x + 1, y, z, id);
+	else if (dir == 3)
+		level.notifyBlocksOfNeighborChange(x, y, z - 1, id);
+	else if (dir == 4)
+		level.notifyBlocksOfNeighborChange(x, y, z + 1, id);
+	else
+		level.notifyBlocksOfNeighborChange(x, y - 1, z, id);
 }

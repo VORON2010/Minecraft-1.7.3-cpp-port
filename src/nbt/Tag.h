@@ -25,6 +25,7 @@ public:
 		TAG_String = 8,
 		TAG_List = 9,
 		TAG_Compound = 10,
+		TAG_Int_Array = 11,
 	};
 
 private:

@@ -103,7 +103,7 @@ bool ChestTileEntity::canUse(Player &player) const
 
 jstring ChestTileEntity::getName() const
 {
-	return u"Chest";
+	return u"container.chest";
 }
 
 void ChestTileEntity::clearCache()

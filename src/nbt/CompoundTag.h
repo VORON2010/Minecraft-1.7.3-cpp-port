@@ -34,6 +34,7 @@ public:
 	void putByteArray(const jstring &name, std::vector<byte_t> &&value);
 	void putCompound(const jstring &name, std::unique_ptr<CompoundTag> &&value);
 	void putBoolean(const jstring &name, bool value);
+	void putIntArray(const jstring &name, std::vector<int_t> &&value);
 
 	std::shared_ptr<Tag> get(const jstring &name) const;
 	bool contains(const jstring &name) const;
@@ -46,6 +47,7 @@ public:
 	double getDouble(const jstring &name) const;
 	jstring getString(const jstring &name) const;
 	const std::vector<byte_t> &getByteArray(const jstring &name) const;
+	const std::vector<int_t> &getIntArray(const jstring &name) const;
 	std::shared_ptr<CompoundTag> getCompound(const jstring &name) const;
 	std::shared_ptr<ListTag> getList(const jstring &name) const;
 	bool getBoolean(const jstring &name) const;

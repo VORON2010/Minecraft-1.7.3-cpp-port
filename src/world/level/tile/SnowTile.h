@@ -19,6 +19,7 @@ public:
 	int_t getResourceCount(Random &random) override;
 	bool shouldRenderFace(LevelSource &level, int_t x, int_t y, int_t z, Facing face) override;
 	void tick(Level &level, int_t x, int_t y, int_t z, Random &random) override;
+	bool hasSolidTop(int_t data) override { return (data & 7) == 7; }
 
 private:
 	bool canSnowStay(LevelSource &level, int_t x, int_t y, int_t z);

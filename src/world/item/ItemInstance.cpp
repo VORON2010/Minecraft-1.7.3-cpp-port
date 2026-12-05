@@ -1,3 +1,4 @@
+#include "nbt/StringTag.h"
 #include "util/Mth.h"
 #include "java/Math.h"
 #include "world/phys/Vec3.h"
@@ -62,14 +63,14 @@ void ItemInstanceReference::move(const ItemInstance &from, const ItemInstance &t
 ItemInstance::ItemInstance(const ItemInstance &other)
 	: stackSize(other.stackSize.load(std::memory_order_relaxed)),
 	  itemID(other.itemID.load(std::memory_order_relaxed)),
-	  itemDamage(other.itemDamage.load(std::memory_order_relaxed)), popTime(other.popTime), enchantments(other.enchantments), storedEnchantments(other.storedEnchantments), repairCost(other.repairCost), customName(other.customName), otherTag(other.otherTag)
+	  itemDamage(other.itemDamage.load(std::memory_order_relaxed)), popTime(other.popTime), enchantments(other.enchantments), storedEnchantments(other.storedEnchantments), repairCost(other.repairCost), customName(other.customName), displayColor(other.displayColor), lore(other.lore), otherTag(other.otherTag)
 {
 }
 
 ItemInstance::ItemInstance(ItemInstance &&other) noexcept
 	: stackSize(other.stackSize.load(std::memory_order_relaxed)),
 	  itemID(other.itemID.load(std::memory_order_relaxed)),
-	  itemDamage(other.itemDamage.load(std::memory_order_relaxed)), popTime(other.popTime), enchantments(other.enchantments), storedEnchantments(other.storedEnchantments), repairCost(other.repairCost), customName(other.customName), otherTag(other.otherTag)
+	  itemDamage(other.itemDamage.load(std::memory_order_relaxed)), popTime(other.popTime), enchantments(other.enchantments), storedEnchantments(other.storedEnchantments), repairCost(other.repairCost), customName(other.customName), displayColor(other.displayColor), lore(other.lore), otherTag(other.otherTag)
 {
 	moveJavaReference(other);
 }
@@ -256,10 +257,15 @@ void ItemInstance::releaseUsing(Level &level, Player &player, int_t remainingTim
 
 bool ItemInstance::useOn(Player &player, Level &level, int_t x, int_t y, int_t z, Facing face)
 {
+	return useOn(player, level, x, y, z, face, 0.5f, 0.5f, 0.5f);
+}
+
+bool ItemInstance::useOn(Player &player, Level &level, int_t x, int_t y, int_t z, Facing face, float clickX, float clickY, float clickZ)
+{
 	Item *item = getItem();
 	if (item == nullptr)
 		return false;
-	bool used = item->useOn(*this, player, level, x, y, z, face);
+	bool used = item->useOnHit(*this, player, level, x, y, z, face, clickX, clickY, clickZ);
 	if (used)
 	{
 		if (StatBase *stat = StatList::useItemStats[itemID])
@@ -371,7 +377,7 @@ void ItemInstance::save(CompoundTag &tag) const
 	tag.putByte(u"Count", static_cast<byte_t>(stackSize));
 	tag.putShort(u"Damage", static_cast<short_t>(itemDamage));
 	bool hasOther = otherTag != nullptr && !otherTag->getTags().empty();
-	if (!enchantments.empty() || !storedEnchantments.empty() || repairCost > 0 || !customName.empty() || hasOther)
+	if (!enchantments.empty() || !storedEnchantments.empty() || repairCost > 0 || !customName.empty() || displayColor >= 0 || !lore.empty() || hasOther)
 	{
 		auto toList = [](const std::vector<std::pair<short_t, short_t>> &values) {
 			auto list = std::make_shared<ListTag>();
@@ -391,10 +397,20 @@ void ItemInstance::save(CompoundTag &tag) const
 			extra->put(u"StoredEnchantments", toList(storedEnchantments));
 		if (repairCost > 0)
 			extra->putInt(u"RepairCost", repairCost);
-		if (!customName.empty())
+		if (!customName.empty() || displayColor >= 0 || !lore.empty())
 		{
 			auto display = std::make_shared<CompoundTag>();
-			display->putString(u"Name", customName);
+			if (!customName.empty())
+				display->putString(u"Name", customName);
+			if (displayColor >= 0)
+				display->putInt(u"color", displayColor);
+			if (!lore.empty())
+			{
+				auto lines = std::make_shared<ListTag>();
+				for (const jstring &line : lore)
+					lines->add(std::make_shared<StringTag>(line));
+				display->put(u"Lore", lines);
+			}
 			extra->put(u"display", display);
 		}
 		if (hasOther)
@@ -413,6 +429,8 @@ void ItemInstance::load(CompoundTag &tag)
 	storedEnchantments.clear();
 	repairCost = 0;
 	customName.clear();
+	displayColor = -1;
+	lore.clear();
 	otherTag = nullptr;
 	if (tag.contains(u"tag"))
 	{
@@ -437,6 +455,12 @@ void ItemInstance::load(CompoundTag &tag)
 			std::shared_ptr<CompoundTag> display = extra->getCompound(u"display");
 			if (display != nullptr && display->contains(u"Name"))
 				customName = display->getString(u"Name");
+			if (display != nullptr && display->contains(u"color"))
+				displayColor = display->getInt(u"color");
+			std::shared_ptr<ListTag> lines = display != nullptr && display->contains(u"Lore") ? display->getList(u"Lore") : nullptr;
+			for (int_t i = 0; lines != nullptr && i < lines->size(); ++i)
+				if (auto line = std::dynamic_pointer_cast<StringTag>(lines->get(i)))
+					lore.push_back(line->data);
 		}
 		if (extra != nullptr)
 		{
@@ -488,13 +512,15 @@ void ItemInstance::copyTagFrom(const ItemInstance &other)
 	storedEnchantments = other.storedEnchantments;
 	repairCost = other.repairCost;
 	customName = other.customName;
+	displayColor = other.displayColor;
+	lore = other.lore;
 	otherTag = other.otherTag;
 }
 
 bool ItemInstance::sameTag(const ItemInstance &other) const
 {
 	return enchantments == other.enchantments && storedEnchantments == other.storedEnchantments &&
-		repairCost == other.repairCost && customName == other.customName &&
+		repairCost == other.repairCost && customName == other.customName && displayColor == other.displayColor && lore == other.lore &&
 		(otherTag == other.otherTag || (otherTag != nullptr && other.otherTag != nullptr && otherTag->toString() == other.otherTag->toString())
 			|| (otherTag == nullptr && other.otherTag->getTags().empty()) || (other.otherTag == nullptr && otherTag->getTags().empty()));
 }

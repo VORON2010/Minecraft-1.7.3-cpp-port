@@ -340,7 +340,7 @@ jstring ChestScreen::getChestName() const
 		return chest->getName();
 	if (chestMinecart != nullptr)
 		return chestMinecart->getName();
-	return u"Chest";
+	return u"container.chest";
 }
 
 ItemInstance &ChestScreen::getChestItem(int_t slot)
@@ -387,8 +387,10 @@ void ChestScreen::renderBg()
 
 void ChestScreen::renderLabels()
 {
-	font.draw(getChestName(), getGuiLeft() + 8, getGuiTop() + 6, 0x00404040);
-	font.draw(u"Inventory", getGuiLeft() + 8, getGuiTop() + imageHeight - 96 + 2, 0x00404040);
+	// 1.5.2 GenericContainerScreen: container names are lang keys
+	Language &lang = Language::getInstance();
+	font.draw(lang.getElement(getChestName()), getGuiLeft() + 8, getGuiTop() + 6, 0x00404040);
+	font.draw(lang.getElement(u"container.inventory"), getGuiLeft() + 8, getGuiTop() + imageHeight - 96 + 2, 0x00404040);
 }
 
 void ChestScreen::renderSlot(ItemInstance &stack, int_t x, int_t y, float a)

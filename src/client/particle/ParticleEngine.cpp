@@ -84,6 +84,11 @@ void ParticleEngine::render(Entity &player, float a)
 			}
 
 			glBindTexture(GL_TEXTURE_2D, id);
+			glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+			glDepthMask(GL_FALSE);
+			glEnable(GL_BLEND);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			glAlphaFunc(GL_GREATER, 0.003921569f);
 			Tesselator &t = Tesselator::instance;
 			t.begin();
 
@@ -93,6 +98,9 @@ void ParticleEngine::render(Entity &player, float a)
 			}
 
 			t.end();
+			glDisable(GL_BLEND);
+			glDepthMask(GL_TRUE);
+			glAlphaFunc(GL_GREATER, 0.1f);
 		}
 	}
 }

@@ -11,42 +11,7 @@
 #include "world/level/tile/VineTile.h"
 #include "world/phys/AABB.h"
 #include "world/stats/StatList.h"
-
-namespace
-{
-	bool isPlacementReplaceable(Level &level, int_t x, int_t y, int_t z)
-	{
-		int_t existingId = level.getTile(x, y, z);
-		if (existingId == 0 || existingId == Tile::snow.id || existingId == Tile::vine.id)
-			return true;
-		Tile *existingTile = Tile::tiles[existingId];
-		return existingTile != nullptr && existingTile->material.isLiquid();
-	}
-
-	void moveToPlacementTarget(int_t &x, int_t &y, int_t &z, Facing face)
-	{
-		switch (face)
-		{
-		case Facing::DOWN: y--; break;
-		case Facing::UP: y++; break;
-		case Facing::NORTH: z--; break;
-		case Facing::SOUTH: z++; break;
-		case Facing::WEST: x--; break;
-		case Facing::EAST: x++; break;
-		default: break;
-		}
-	}
-
-	bool canPlaceSelectedTile(Level &level, Tile &tile, int_t x, int_t y, int_t z, Facing face)
-	{
-		if (!isPlacementReplaceable(level, x, y, z))
-			return false;
-		if (!tile.mayPlaceOnFace(level, x, y, z, face))
-			return false;
-		AABB *placementBox = tile.getAABB(level, x, y, z);
-		return placementBox == nullptr || level.isUnobstructed(*placementBox);
-	}
-}
+#include "world/item/TilePlacement.h"
 
 GameMode::GameMode(Minecraft &minecraft) : minecraft(minecraft)
 {
@@ -70,6 +35,8 @@ bool GameMode::destroyBlock(int_t x, int_t y, int_t z, Facing face)
 
 	Level &level = *minecraft.level;
 	Tile *oldTile = Tile::tiles[level.getTile(x, y, z)];
+	if (oldTile != nullptr && minecraft.player != nullptr)
+		oldTile->playerWillDestroy(level, x, y, z, level.getData(x, y, z), *minecraft.player);
 	int_t data = level.getData(x, y, z);
 	bool changed = level.setTile(x, y, z, 0);
 	if (oldTile != nullptr && changed)
@@ -154,7 +121,7 @@ bool GameMode::useItemOn(std::shared_ptr<Player> &player, Level &level, ItemInst
 	if (item == nullptr || item->isEmpty())
 		return false;
 
-	bool used = item->useOn(*player, level, x, y, z, face);
+	bool used = item->useOn(*player, level, x, y, z, face, TilePlacement::clickX, TilePlacement::clickY, TilePlacement::clickZ);
 	if (used)
 	{
 		if (item->isEmpty())
@@ -162,37 +129,13 @@ bool GameMode::useItemOn(std::shared_ptr<Player> &player, Level &level, ItemInst
 		return true;
 	}
 
-	Tile *placedTile = (item->itemID >= 0 && item->itemID < static_cast<int_t>(Tile::tiles.size())) ? Tile::tiles[item->itemID] : nullptr;
-	if (placedTile == nullptr)
+	// 1.5.2 BlockItem.useOn
+	if (item->itemID <= 0 || item->itemID >= static_cast<int_t>(Tile::tiles.size()) || Tile::tiles[item->itemID] == nullptr)
 		return false;
-	int_t placeX = x;
-	int_t placeY = y;
-	int_t placeZ = z;
-	Facing placementFace = face;
-	int_t clicked = level.getTile(x, y, z);
-	if (clicked != Tile::snow.id && clicked != Tile::vine.id)
-		moveToPlacementTarget(placeX, placeY, placeZ, face);
-	else
-		placementFace = Facing::DOWN;
-
-	if (!canPlaceSelectedTile(level, *placedTile, placeX, placeY, placeZ, placementFace))
+	int_t placedId = item->itemID;
+	if (!TilePlacement::place(*item, *player, level, x, y, z, face, placedId, item->itemDamage))
 		return false;
 
-	if (!level.setTileAndData(placeX, placeY, placeZ, placedTile->id, placedTile->getPlacedData(item->itemDamage)))
-		return false;
-	if (level.getTile(placeX, placeY, placeZ) != placedTile->id)
-		return false;
-
-	placedTile->setPlacedOnFace(level, placeX, placeY, placeZ, placementFace);
-	placedTile->setPlacedBy(level, placeX, placeY, placeZ, *player);
-	if (placedTile->soundType != nullptr)
-	{
-		StepSound *ss = placedTile->soundType;
-		level.playSoundEffect((double)placeX + 0.5, (double)placeY + 0.5, (double)placeZ + 0.5,
-			ss->getPlaceSound(), (ss->getVolume() + 1.0f) / 2.0f, ss->getPitch() * 0.8f);
-	}
-
-	item->stackSize--;
 	if (StatBase *stat = StatList::useItemStats[item->itemID])
 		player->addStat(*stat, 1);
 	if (item->isEmpty())

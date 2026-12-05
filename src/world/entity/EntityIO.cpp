@@ -41,6 +41,8 @@
 #include "world/entity/item/EntityBoat.h"
 #include "world/entity/item/EntityMinecart.h"
 #include "world/entity/item/EntityPainting.h"
+#include "world/entity/item/ItemFrame.h"
+#include "world/entity/item/FireworksRocket.h"
 #include "world/entity/item/FallingTile.h"
 #include "world/entity/PrimedTNT.h"
 namespace EntityIO

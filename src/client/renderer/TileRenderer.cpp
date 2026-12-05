@@ -20,6 +20,7 @@
 #include "world/level/tile/NotGateTile.h"
 #include "world/level/tile/FenceGateTile.h"
 #include <cmath>
+#include "world/level/tile/GlassTile.h"
 
 namespace
 {
@@ -169,6 +170,17 @@ bool TileRenderer::tesselateInWorld(Tile &tt, int_t x, int_t y, int_t z)
 		return tesselateFenceGateInWorld(tt, x, y, z);
 	if (shape == Tile::SHAPE_LILYPAD)
 		return tesselateLilyPadInWorld(tt, x, y, z);
+	// 1.5.2: blocks 1.2-1.4.7
+	if (shape == Tile::SHAPE_LOG)
+		return tesselateLogInWorld(tt, x, y, z);
+	if (shape == Tile::SHAPE_WALL)
+		return tesselateWallInWorld(tt, x, y, z);
+	if (shape == Tile::SHAPE_FLOWER_POT)
+		return tesselateFlowerPotInWorld(tt, x, y, z);
+	if (shape == Tile::SHAPE_BEACON)
+		return tesselateBeaconInWorld(tt, x, y, z);
+	if (shape == Tile::SHAPE_COCOA)
+		return tesselateCocoaInWorld(tt, x, y, z);
 	if (shape == Tile::SHAPE_ANVIL)
 	{
 		AnvilTile &anvilTile = static_cast<AnvilTile &>(tt);
@@ -214,7 +226,7 @@ bool TileRenderer::tesselateInWorld(Tile &tt, int_t x, int_t y, int_t z)
 		t.color(br, br, br);
 		int_t tex = tt.getTexture(Facing::DOWN, 0);
 		int_t xt = (tex & 15) << 4;
-		int_t yt = tex & 240;
+		int_t yt = tex & ~15;
 		double v0 = yt / 256.0;
 		double v1 = (yt + 15.99) / 256.0;
 		int_t data = level->getData(x, y, z);
@@ -326,7 +338,7 @@ bool TileRenderer::tesselateFireInWorld(Tile &tt, int_t x, int_t y, int_t z)
 	t.color(br, br, br);
 
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	double u0 = static_cast<double>(xt) / 256.0;
 	double u1 = static_cast<double>(xt + 15.99) / 256.0;
 	double v0 = static_cast<double>(yt) / 256.0;
@@ -535,7 +547,7 @@ bool TileRenderer::tesselateRailInWorld(Tile &tt, int_t x, int_t y, int_t z)
 	t.color(br, br, br);
 
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	double u0 = xt / 256.0;
 	double u1 = (xt + 15.99) / 256.0;
 	double v0 = yt / 256.0;
@@ -711,7 +723,7 @@ bool TileRenderer::tesselateCrossTextureInWorld(Tile &tt, int_t x, int_t y, int_
 	t.color(r * bright, g * bright, b * bright);
 
 	int_t xt = (tex & 0xF) << 4;
-	int_t yt = tex & 0xF0;
+	int_t yt = tex & ~15;
 	double u0 = static_cast<double>(xt) / 256.0;
 	double u1 = (static_cast<double>(xt) + 15.99) / 256.0;
 	double v0 = static_cast<double>(yt) / 256.0;
@@ -1106,7 +1118,7 @@ void TileRenderer::renderFaceUp(Tile &tt, double x, double y, double z, int_t te
 		if (fixedTexture >= 0) tex = fixedTexture;
 
 		int_t xt = (tex & 0xF) << 4;
-		int_t yt = tex & 0xF0;
+		int_t yt = tex & ~15;
 
 		double u00 = (xt + tt.xx0 * 16.0) / 256.0;
 		double u11 = (xt + tt.xx1 * 16.0 - 0.01) / 256.0;
@@ -1246,7 +1258,7 @@ void TileRenderer::renderFaceDown(Tile &tt, double x, double y, double z, int_t 
 		if (fixedTexture >= 0) tex = fixedTexture;
 
 		int_t xt = (tex & 0xF) << 4;
-		int_t yt = tex & 0xF0;
+		int_t yt = tex & ~15;
 
 		double u00 = (xt + tt.xx0 * 16.0) / 256.0;
 		double u11 = (xt + tt.xx1 * 16.0 - 0.01) / 256.0;
@@ -1385,7 +1397,7 @@ void TileRenderer::renderNorth(Tile &tt, double x, double y, double z, int_t tex
 
 	if (fixedTexture >= 0) tex = fixedTexture;
 	int_t xt = (tex & 0xF) << 4;
-	int_t yt = tex & 0xF0;
+	int_t yt = tex & ~15;
 
 	double u00 = (xt + tt.xx0 * 16.0) / 256.0;
 	double u11 = (xt + tt.xx1 * 16.0 - 0.01) / 256.0;
@@ -1482,7 +1494,7 @@ void TileRenderer::renderSouth(Tile &tt, double x, double y, double z, int_t tex
 
 	if (fixedTexture >= 0) tex = fixedTexture;
 	int_t xt = (tex & 0xF) << 4;
-	int_t yt = tex & 0xF0;
+	int_t yt = tex & ~15;
 
 	double u00 = (xt + tt.xx0 * 16.0) / 256.0;
 	double u11 = (xt + tt.xx1 * 16.0 - 0.01) / 256.0;
@@ -1579,7 +1591,7 @@ void TileRenderer::renderWest(Tile &tt, double x, double y, double z, int_t tex)
 
 	if (fixedTexture >= 0) tex = fixedTexture;
 	int_t xt = (tex & 0xF) << 4;
-	int_t yt = tex & 0xF0;
+	int_t yt = tex & ~15;
 
 	double u00 = (xt + tt.zz0 * 16.0) / 256.0;
 	double u11 = (xt + tt.zz1 * 16.0 - 0.01) / 256.0;
@@ -1676,7 +1688,7 @@ void TileRenderer::renderEast(Tile &tt, double x, double y, double z, int_t tex)
 
 	if (fixedTexture >= 0) tex = fixedTexture;
 	int_t xt = (tex & 0xF) << 4;
-	int_t yt = tex & 0xF0;
+	int_t yt = tex & ~15;
 
 	double u00 = (xt + tt.zz0 * 16.0) / 256.0;
 	double u11 = (xt + tt.zz1 * 16.0 - 0.01) / 256.0;
@@ -1773,7 +1785,7 @@ void TileRenderer::renderCube(Tile &tile, float alpha)
 	Tesselator &t = Tesselator::instance;
 
 
-	if (shape == Tile::SHAPE_BLOCK)
+	if (shape == Tile::SHAPE_BLOCK || shape == Tile::SHAPE_LOG)
 	{
 		tile.updateDefaultShape();
 		glTranslatef(-0.5f, -0.5f, -0.5f);
@@ -1862,12 +1874,12 @@ void TileRenderer::renderTile(Tile &tile, int_t data)
 		// 1.4.7 ChestItemRenderHelper
 		glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
 		glTranslatef(-0.5f, -0.5f, -0.5f);
-		ChestRenderer::renderItem();
+		ChestRenderer::renderItem(tile.id);
 		glEnable(GL_RESCALE_NORMAL);
 		return;
 	}
 
-		if (shape == Tile::SHAPE_BLOCK)
+		if (shape == Tile::SHAPE_BLOCK || shape == Tile::SHAPE_LOG)
 		{
 			glTranslatef(-0.5f, -0.5f, -0.5f);
 			t.begin();
@@ -1896,12 +1908,59 @@ void TileRenderer::renderTile(Tile &tile, int_t data)
 			t.end();
 			glTranslatef(0.5f, 0.5f, 0.5f);
 		}
+		else if (shape == Tile::SHAPE_BEACON)
+		{
+			// 1.5.2 renderBlockAsItem type 34: obsidian base, core, glass shell
+			for (int_t part = 0; part < 3; ++part)
+			{
+				int_t tex = Tile::glass.tex;
+				if (part == 0)
+				{
+					tile.setShape(0.125f, 0.0f, 0.125f, 0.875f, 0.1875f, 0.875f);
+					tex = Tile::obsidian.tex;
+				}
+				else if (part == 1)
+				{
+					tile.setShape(0.1875f, 0.1875f, 0.1875f, 0.8125f, 0.875f, 0.8125f);
+					tex = tile.tex;
+				}
+				else
+					tile.setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+				glTranslatef(-0.5f, -0.5f, -0.5f);
+				t.begin();
+				t.normal(0.0f, -1.0f, 0.0f);
+				renderFaceUp(tile, 0.0, 0.0, 0.0, tex);
+				t.end();
+				t.begin();
+				t.normal(0.0f, 1.0f, 0.0f);
+				renderFaceDown(tile, 0.0, 0.0, 0.0, tex);
+				t.end();
+				t.begin();
+				t.normal(0.0f, 0.0f, -1.0f);
+				renderNorth(tile, 0.0, 0.0, 0.0, tex);
+				t.end();
+				t.begin();
+				t.normal(0.0f, 0.0f, 1.0f);
+				renderSouth(tile, 0.0, 0.0, 0.0, tex);
+				t.end();
+				t.begin();
+				t.normal(-1.0f, 0.0f, 0.0f);
+				renderWest(tile, 0.0, 0.0, 0.0, tex);
+				t.end();
+				t.begin();
+				t.normal(1.0f, 0.0f, 0.0f);
+				renderEast(tile, 0.0, 0.0, 0.0, tex);
+				t.end();
+				glTranslatef(0.5f, 0.5f, 0.5f);
+			}
+			tile.setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+		}
 		else if (shape == Tile::SHAPE_CROSS_TEXTURE)
 		{
 			// 1.0 renderAsItem type 1: two crossed quads centred on the origin
 			int_t tex = tile.getTexture(Facing::DOWN, data);
 			int_t xt = (tex & 0xF) << 4;
-			int_t yt = tex & 0xF0;
+			int_t yt = tex & ~15;
 			double u0 = xt / 256.0, u1 = (xt + 15.99) / 256.0, v0 = yt / 256.0, v1 = (yt + 15.99) / 256.0;
 			double x0 = -0.45, x1 = 0.45, z0 = -0.45, z1 = 0.45, y0 = -0.5, y1 = 0.5;
 			t.begin();
@@ -2160,6 +2219,44 @@ void TileRenderer::renderTile(Tile &tile, int_t data)
 			}
 			tile.setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
 		}
+		else if (shape == Tile::SHAPE_WALL)
+		{
+			// 1.4.7 renderAsItem type 32: a bar and the post
+			for (int_t piece = 0; piece < 2; ++piece)
+			{
+				if (piece == 0)
+					tile.setShape(0.0f, 0.0f, 0.3125f, 1.0f, 0.8125f, 0.6875f);
+				else
+					tile.setShape(0.25f, 0.0f, 0.25f, 0.75f, 1.0f, 0.75f);
+				glTranslatef(-0.5f, -0.5f, -0.5f);
+				t.begin();
+				t.normal(0.0f, -1.0f, 0.0f);
+				renderFaceUp(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::DOWN, data));
+				t.end();
+				t.begin();
+				t.normal(0.0f, 1.0f, 0.0f);
+				renderFaceDown(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::UP, data));
+				t.end();
+				t.begin();
+				t.normal(0.0f, 0.0f, -1.0f);
+				renderNorth(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::NORTH, data));
+				t.end();
+				t.begin();
+				t.normal(0.0f, 0.0f, 1.0f);
+				renderSouth(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::SOUTH, data));
+				t.end();
+				t.begin();
+				t.normal(-1.0f, 0.0f, 0.0f);
+				renderWest(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::WEST, data));
+				t.end();
+				t.begin();
+				t.normal(1.0f, 0.0f, 0.0f);
+				renderEast(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::EAST, data));
+				t.end();
+				glTranslatef(0.5f, 0.5f, 0.5f);
+			}
+			tile.setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+		}
 		else if (shape == Tile::SHAPE_STAIRS)
 		{
 			glTranslatef(-0.5f, -0.5f, -0.5f);
@@ -2275,7 +2372,7 @@ bool TileRenderer::tesselateBedInWorld(Tile &tt, int_t x, int_t y, int_t z)
 		t.color(c10 * centerBrightness, c10 * centerBrightness, c10 * centerBrightness);
 		int_t tex = tt.getTexture(*level, x, y, z, Facing::DOWN);
 		int_t xt = (tex & 0xF) << 4;
-		int_t yt = tex & 0xF0;
+		int_t yt = tex & ~15;
 		double u0 = static_cast<double>(xt) / 256.0;
 		double u1 = static_cast<double>(xt + 16 - 0.01) / 256.0;
 		double v0 = static_cast<double>(yt) / 256.0;
@@ -2299,7 +2396,7 @@ bool TileRenderer::tesselateBedInWorld(Tile &tt, int_t x, int_t y, int_t z)
 		t.color(c11 * topBrightness, c11 * topBrightness, c11 * topBrightness);
 		int_t tex = tt.getTexture(*level, x, y, z, Facing::UP);
 		int_t xt = (tex & 0xF) << 4;
-		int_t yt = tex & 0xF0;
+		int_t yt = tex & ~15;
 		double u0 = static_cast<double>(xt) / 256.0;
 		double u1 = static_cast<double>(xt + 16 - 0.01) / 256.0;
 		double v0 = static_cast<double>(yt) / 256.0;
@@ -2417,7 +2514,8 @@ bool TileRenderer::canRender(int_t renderShape)
 			renderShape == Tile::SHAPE_STAIRS || renderShape == Tile::SHAPE_FENCE ||
 			renderShape == Tile::SHAPE_PISTON_BASE || renderShape == Tile::SHAPE_FENCE_GATE ||
 			renderShape == Tile::SHAPE_DRAGON_EGG || renderShape == Tile::SHAPE_ENTITYBLOCK_ANIMATED ||
-			renderShape == Tile::SHAPE_ANVIL;
+			renderShape == Tile::SHAPE_ANVIL || renderShape == Tile::SHAPE_LOG || renderShape == Tile::SHAPE_WALL ||
+			renderShape == Tile::SHAPE_BEACON;
 	}
 
 
@@ -2492,7 +2590,7 @@ bool TileRenderer::tesselateLiquidInWorld(Tile &tt, int_t x, int_t y, int_t z)
 		if (angle > -999.0f)
 			texTop = tt.getTexture(Facing::NORTH);
 		int_t xt = (texTop & 0xF) << 4;
-		int_t yt = texTop & 0xF0;
+		int_t yt = texTop & ~15;
 		double u = (static_cast<double>(xt) + 8.0) / 256.0;
 		double v = (static_cast<double>(yt) + 8.0) / 256.0;
 		if (angle < -999.0f)
@@ -2566,7 +2664,7 @@ bool TileRenderer::tesselateLiquidInWorld(Tile &tt, int_t x, int_t y, int_t z)
 
 		int_t texSide = tt.getTexture(static_cast<Facing>(side + 2));
 		int_t txi = (texSide & 0xF) << 4;
-		int_t tyi = texSide & 0xF0;
+		int_t tyi = texSide & ~15;
 		double u0 = static_cast<double>(txi) / 256.0;
 		double u1 = (static_cast<double>(txi) + 16.0 - 0.01) / 256.0;
 		double v0 = (static_cast<double>(tyi) + (1.0f - sH0) * 16.0f) / 256.0;
@@ -2682,22 +2780,16 @@ bool TileRenderer::tesselateFenceInWorld(Tile &tt, int_t x, int_t y, int_t z)
 
 bool TileRenderer::tesselateStairsInWorld(Tile &tt, int_t x, int_t y, int_t z)
 {
-	int_t data = level->getData(x, y, z) & 3;
-	bool changed = false;
-	double oldxx0 = tt.xx0;
-	double oldyy0 = tt.yy0;
-	double oldzz0 = tt.zz0;
-	double oldxx1 = tt.xx1;
-	double oldyy1 = tt.yy1;
-	double oldzz1 = tt.zz1;
-	for (int_t piece = 0; piece < 2; ++piece)
-	{
-		StairTile::setPieceShape(tt, data, piece);
-		changed = tesselateBlockInWorld(tt, x, y, z) || changed;
-	}
-	tt.setShape(static_cast<float>(oldxx0), static_cast<float>(oldyy0), static_cast<float>(oldzz0), static_cast<float>(oldxx1), static_cast<float>(oldyy1), static_cast<float>(oldzz1));
-	enableAO = false;
-	return changed;
+	// 1.4.7 tesselateStairs: the half slab, the step and the corner piece
+	StairTile &stair = static_cast<StairTile &>(tt);
+	stair.setBaseShape(*level, x, y, z);
+	tesselateBlockInWorld(tt, x, y, z);
+	bool full = stair.setInnerPieceShape(*level, x, y, z);
+	tesselateBlockInWorld(tt, x, y, z);
+	if (full && stair.setOuterPieceShape(*level, x, y, z))
+		tesselateBlockInWorld(tt, x, y, z);
+	tt.setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+	return true;
 }
 
 bool TileRenderer::tesselateLadderInWorld(Tile &tt, int_t x, int_t y, int_t z)
@@ -2711,7 +2803,7 @@ bool TileRenderer::tesselateLadderInWorld(Tile &tt, int_t x, int_t y, int_t z)
 	t.color(bright, bright, bright);
 
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	double u0 = static_cast<double>(xt) / 256.0;
 	double u1 = (static_cast<double>(xt) + 15.99) / 256.0;
 	double v0 = static_cast<double>(yt) / 256.0;
@@ -2806,7 +2898,7 @@ void TileRenderer::tesselateTorch(Tile &tt, double x, double y, double z, double
 		tex = fixedTexture;
 
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	float u0 = xt / 256.0f;
 	float u1 = (xt + 15.99f) / 256.0f;
 	float v0 = yt / 256.0f;
@@ -2896,7 +2988,7 @@ bool TileRenderer::tesselateRepeaterInWorld(Tile &tt, int_t x, int_t y, int_t z)
 	if (fixedTexture >= 0)
 		tex = fixedTexture;
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	double u0 = static_cast<double>(xt) / 256.0;
 	double u1 = (static_cast<double>(xt) + 15.99) / 256.0;
 	double v0 = static_cast<double>(yt) / 256.0;
@@ -2973,7 +3065,7 @@ bool TileRenderer::tesselateDustInWorld(Tile &tt, int_t x, int_t y, int_t z)
 
 	t.color(br * tintR, br * tintG, br * tintB);
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	double u0 = static_cast<double>(xt) / 256.0;
 	double u1 = (static_cast<double>(xt) + 15.99) / 256.0;
 	double v0 = static_cast<double>(yt) / 256.0;
@@ -3151,7 +3243,7 @@ bool TileRenderer::tesselateLeverInWorld(Tile &tt, int_t x, int_t y, int_t z)
 		tex = fixedTexture;
 
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	float u0 = static_cast<float>(xt) / 256.0f;
 	float u1 = (static_cast<float>(xt) + 15.99f) / 256.0f;
 	float v0 = static_cast<float>(yt) / 256.0f;
@@ -3428,7 +3520,7 @@ void TileRenderer::renderPistonArmUpDown(float x0, float x1, float y0, float y1,
 
 	int_t armTex = (fixedTexture >= 0) ? fixedTexture : 108;
 	int_t xt = (armTex & 0xF) << 4;
-	int_t yt = armTex & 0xF0;
+	int_t yt = armTex & ~15;
 
 	float u00 = xt / 256.0f;
 	float v00 = yt / 256.0f;
@@ -3449,7 +3541,7 @@ void TileRenderer::renderPistonArmNorthSouth(float x0, float x1, float y0, float
 
 	int_t armTex = (fixedTexture >= 0) ? fixedTexture : 108;
 	int_t xt = (armTex & 0xF) << 4;
-	int_t yt = armTex & 0xF0;
+	int_t yt = armTex & ~15;
 
 	float u00 = xt / 256.0f;
 	float v00 = yt / 256.0f;
@@ -3470,7 +3562,7 @@ void TileRenderer::renderPistonArmEastWest(float x0, float x1, float y0, float y
 
 	int_t armTex = (fixedTexture >= 0) ? fixedTexture : 108;
 	int_t xt = (armTex & 0xF) << 4;
-	int_t yt = armTex & 0xF0;
+	int_t yt = armTex & ~15;
 
 	float u00 = xt / 256.0f;
 	float v00 = yt / 256.0f;

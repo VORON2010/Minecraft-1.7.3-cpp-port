@@ -139,6 +139,20 @@ namespace Items
 	extern Item *writingBook;
 	extern Item *writtenBook;
 	extern Item *emerald;
+	// 1.5.2: items 1.2-1.4.7
+	extern Item *flowerPot;
+	extern Item *carrot;
+	extern Item *potato;
+	extern Item *bakedPotato;
+	extern Item *poisonousPotato;
+	extern Item *goldenCarrot;
+	extern Item *carrotOnAStick;
+	extern Item *netherStar;
+	extern Item *skull;
+	extern Item *pumpkinPie;
+	extern Item *itemFrame;
+	extern Item *fireworks;
+	extern Item *fireworksCharge;
 	extern Item *saddle;
 	extern Item *rottenFlesh;
 	extern ItemArmor *helmetLeather;

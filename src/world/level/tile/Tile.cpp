@@ -107,6 +107,16 @@ StepSoundAnvil Tile::soundAnvilFootstep(u"anvil", 0.3f, 1.0f);
 #include "world/level/tile/PistonMovingTile.h"
 #include "world/level/tile/MobSpawnerTile.h"
 #include "world/level/tile/CakeTile.h"
+#include "world/level/tile/RedstoneLampTile.h"
+#include "world/level/tile/EnderChestTile.h"
+#include "world/level/tile/SkullTile.h"
+#include "world/level/tile/BeaconTile.h"
+#include "world/level/tile/CocoaTile.h"
+#include "world/level/tile/WallTile.h"
+#include "world/level/tile/FlowerPotTile.h"
+#include "world/level/tile/CropsTile.h"
+#include "world/level/tile/OreTile.h"
+#include "world/entity/item/ExperienceOrb.h"
 #include "world/level/tile/StoneBrickTile.h"
 #include "world/level/tile/EndPortalFrameTile.h"
 #include "world/level/tile/EndPortalTile.h"
@@ -267,6 +277,75 @@ StainedGlassTile Tile::stainedGlass = StainedGlassTile(241, 180);
 ConcreteTile Tile::concrete = ConcreteTile(251, 181);
 ConcretePowderTile Tile::concretePowder = ConcretePowderTile(252, 19);
 CauldronTile Tile::cauldron = CauldronTile(118);
+
+// 1.5.2: blocks 1.2-1.4.7, sprite numbers from 1.4.7
+RedstoneLampTile Tile::redstoneLamp = RedstoneLampTile(123, false);
+RedstoneLampTile Tile::redstoneLampLit = RedstoneLampTile(124, true);
+WoodSlabTile Tile::woodSlabDouble = WoodSlabTile(125, true);
+WoodSlabTile Tile::woodSlab = WoodSlabTile(126, false);
+CocoaTile Tile::cocoa = CocoaTile(127);
+StairTile Tile::stairsSandstone = StairTile(128, Tile::sandstone);
+OreTile Tile::emeraldOre = OreTile(129, 171);
+EnderChestTile Tile::enderChest = EnderChestTile(130);
+SkullTile Tile::skull = SkullTile(144);
+BeaconTile Tile::beacon = BeaconTile(138);
+Tile Tile::emeraldBlock = Tile(133, 25, Material::iron);
+StairTile Tile::stairsSpruce = StairTile(134, Tile::wood, 1);
+StairTile Tile::stairsBirch = StairTile(135, Tile::wood, 2);
+StairTile Tile::stairsJungle = StairTile(136, Tile::wood, 3);
+WallTile Tile::cobbleWall = WallTile(139, Tile::cobblestone);
+FlowerPotTile Tile::flowerPot = FlowerPotTile(140);
+CarrotTile Tile::carrots = CarrotTile(141);
+PotatoTile Tile::potatoes = PotatoTile(142);
+ButtonTile Tile::buttonWood = ButtonTile(143, 4, true);
+
+void Tile::initTiles152()
+{
+	redstoneLamp.setDestroyTime(0.3f).setSoundType(soundGlassFootstep);
+	redstoneLampLit.setDestroyTime(0.3f).setSoundType(soundGlassFootstep).setLightEmission(15);
+	woodSlabDouble.setDestroyTime(2.0f).setExplodeable(5.0f).setSoundType(soundWoodFootstep);
+	woodSlab.setDestroyTime(2.0f).setExplodeable(5.0f).setSoundType(soundWoodFootstep);
+	cocoa.setDestroyTime(0.2f).setExplodeable(5.0f).setSoundType(soundWoodFootstep).setNotifyRenderOnDataChange();
+	stairsSandstone.setDestroyTime(0.8f).setLightBlock(255).setSoundType(soundStoneFootstep).setNotifyRenderOnDataChange();
+	emeraldOre.setDestroyTime(3.0f).setExplodeable(5.0f).setSoundType(soundStoneFootstep);
+	skull.setDestroyTime(1.0f).setSoundType(soundStoneFootstep);
+	beacon.setDestroyTime(3.0f).setLightEmission(15).setSoundType(soundStoneFootstep);
+	enderChest.setDestroyTime(22.5f).setExplodeable(1000.0f).setSoundType(soundStoneFootstep).setLightEmission(7);
+	emeraldBlock.setDestroyTime(5.0f).setExplodeable(10.0f).setSoundType(soundMetalFootstep);
+	stairsSpruce.setDestroyTime(2.0f).setExplodeable(5.0f).setLightBlock(255).setSoundType(soundWoodFootstep).setNotifyRenderOnDataChange();
+	stairsBirch.setDestroyTime(2.0f).setExplodeable(5.0f).setLightBlock(255).setSoundType(soundWoodFootstep).setNotifyRenderOnDataChange();
+	stairsJungle.setDestroyTime(2.0f).setExplodeable(5.0f).setLightBlock(255).setSoundType(soundWoodFootstep).setNotifyRenderOnDataChange();
+	cobbleWall.setDestroyTime(2.0f).setExplodeable(10.0f).setSoundType(soundStoneFootstep).setNotifyRenderOnDataChange();
+	flowerPot.setDestroyTime(0.0f).setSoundType(soundStoneFootstep).setNotifyRenderOnDataChange();
+	carrots.setDestroyTime(0.0f).setSoundType(soundGrassFootstep).setNotifyRenderOnDataChange();
+	potatoes.setDestroyTime(0.0f).setSoundType(soundGrassFootstep).setNotifyRenderOnDataChange();
+	buttonWood.setDestroyTime(0.5f).setSoundType(soundWoodFootstep).setNotifyRenderOnDataChange();
+
+	redstoneLamp.setDescriptionId(u"tile.redstoneLight");
+	redstoneLampLit.setDescriptionId(u"tile.redstoneLight");
+	woodSlabDouble.setDescriptionId(u"tile.woodSlab");
+	woodSlab.setDescriptionId(u"tile.woodSlab");
+	cocoa.setDescriptionId(u"tile.cocoa");
+	stairsSandstone.setDescriptionId(u"tile.stairsSandStone");
+	emeraldOre.setDescriptionId(u"tile.oreEmerald");
+	enderChest.setDescriptionId(u"tile.enderChest");
+	skull.setDescriptionId(u"tile.skull");
+	beacon.setDescriptionId(u"tile.beacon");
+	emeraldBlock.setDescriptionId(u"tile.blockEmerald");
+	stairsSpruce.setDescriptionId(u"tile.stairsWoodSpruce");
+	stairsBirch.setDescriptionId(u"tile.stairsWoodBirch");
+	stairsJungle.setDescriptionId(u"tile.stairsWoodJungle");
+	cobbleWall.setDescriptionId(u"tile.cobbleWall");
+	flowerPot.setDescriptionId(u"tile.flowerPot");
+	carrots.setDescriptionId(u"tile.carrots");
+	potatoes.setDescriptionId(u"tile.potatoes");
+	buttonWood.setDescriptionId(u"tile.button");
+
+	// sapling, crops and logs keep the variant in data
+	treeTrunk.setNotifyRenderOnDataChange();
+	slabSingle.setNotifyRenderOnDataChange();
+	slabDouble.setNotifyRenderOnDataChange();
+}
 void Tile::initTiles()
 {
 	rock.setDestroyTime(1.5f).setExplodeable(10.0f).setSoundType(soundStoneFootstep);
@@ -534,6 +613,8 @@ void Tile::initTiles()
 	torchRedstoneIdle.setDescriptionId(u"tile.notGate");
 	torchRedstoneActive.setDescriptionId(u"tile.notGate");
 	buttonStone.setDescriptionId(u"tile.button");
+
+	initTiles152();
 
 	for (Tile *tile : tiles)
 		if (tile != nullptr)
@@ -1179,7 +1260,7 @@ void Tile::harvestBlock(Level &level, Player &player, int_t x, int_t y, int_t z,
 	if (StatBase *stat = StatList::mineBlockStats[id])
 		player.addStat(*stat, 1);
 	// 1.0 afterMinedByPlayer: silk touch drops the block itself, otherwise fortune adds drops
-	if (isCubeShaped() && !isEntityTile[id] && EnchantmentHelper::hasSilkTouch(player.inventory))
+	if (isSilkTouchable() && EnchantmentHelper::hasSilkTouch(player.inventory))
 	{
 		if (level.isOnline)
 			return;
@@ -1215,6 +1296,18 @@ void Tile::playBlock(Level &, int_t, int_t, int_t, int_t, int_t)
 int_t Tile::getMobilityFlag() const
 {
 	return material.getMobilityFlag();
+}
+
+void Tile::popExperience(Level &level, int_t x, int_t y, int_t z, int_t amount)
+{
+	if (level.isOnline)
+		return;
+	while (amount > 0)
+	{
+		int_t value = ExperienceOrb::getExperienceValue(amount);
+		amount -= value;
+		level.addEntity(std::make_shared<ExperienceOrb>(level, x + 0.5, y + 0.5, z + 0.5, value));
+	}
 }
 
 void Tile::popResource(Level &level, int_t x, int_t y, int_t z, const ItemInstance &stack)

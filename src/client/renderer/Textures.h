@@ -82,6 +82,9 @@ public:
 
 	void registerTextureFX(std::unique_ptr<TextureFX> fx);
 	void tick();
+	// 1.4.7 item frame: draw the compass needle for the frame, then put the player's back
+	void setFrameCompass(double x, double z, double yaw);
+	void restoreCompass();
 
 private:
 	int_t smoothBlend(int_t c0, int_t c1);

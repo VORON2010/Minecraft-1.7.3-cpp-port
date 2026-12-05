@@ -325,39 +325,25 @@ int_t InventoryPlayer::getAttackDamage(Entity &entity)
 	return 1;
 }
 
+// 1.5.2 PlayerInventory.getArmorProtection: the plain sum, durability does not matter
 int_t InventoryPlayer::getArmorValue() const
 {
-	int_t totalReduce = 0;
-	int_t totalCurrent = 0;
-	int_t totalMax = 0;
-
-	for (int_t i = 0; i < static_cast<int_t>(armorInventory.size()); ++i)
+	int_t total = 0;
+	for (const ItemInstance &armor : armorInventory)
 	{
-		const ItemInstance &armor = armorInventory[i];
 		if (armor.isEmpty())
 			continue;
-		Item *item = armor.getItem();
-		if (item == nullptr)
-			continue;
-
-		auto *armorItem = dynamic_cast<ItemArmor*>(item);
-		if (armorItem == nullptr)
-			continue;
-
-		int_t curDurability = armor.getMaxDamage() - armor.itemDamage;
-		totalCurrent += curDurability;
-		totalMax += armor.getMaxDamage();
-		totalReduce += armorItem->damageReduceAmount;
+		if (auto *armorItem = dynamic_cast<ItemArmor *>(armor.getItem()))
+			total += armorItem->damageReduceAmount;
 	}
-
-	if (totalMax == 0)
-		return 0;
-
-	return (totalReduce - 1) * totalCurrent / totalMax + 1;
+	return total;
 }
 
 void InventoryPlayer::hurtArmor(int_t damage)
 {
+	damage /= 4;
+	if (damage < 1)
+		damage = 1;
 	for (int_t i = 0; i < static_cast<int_t>(armorInventory.size()); ++i)
 	{
 		ItemInstance &armor = armorInventory[i];

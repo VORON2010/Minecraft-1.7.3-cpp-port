@@ -1,4 +1,6 @@
 #include "world/item/CreativeModeTab.h"
+#include "world/level/tile/WallTile.h"
+#include "world/level/tile/SlabTile.h"
 
 #include <initializer_list>
 #include <unordered_map>
@@ -159,12 +161,14 @@ const char16_t *getTexture(int_t tab)
 
 void addSubtypes(int_t id, std::vector<ItemInstance> &out)
 {
-	if (id == Tile::wood.id || id == Tile::treeTrunk.id || id == Tile::leaves.id || id == Tile::sapling.id || id == Tile::stoneBrick.id)
+	if (id == Tile::wood.id || id == Tile::treeTrunk.id || id == Tile::leaves.id || id == Tile::sapling.id || id == Tile::stoneBrick.id || id == Tile::woodSlab.id)
 		range(out, id, 0, 3);
 	else if (id == Tile::wool.id || id == Tile::stainedGlass.id || id == Tile::concrete.id || id == Tile::concretePowder.id)
 		range(out, id, 0, 15);
 	else if (id == Tile::sandstone.id || id == Tile::monsterEgg.id || id == Tile::anvil.id)
 		range(out, id, 0, 2);
+	else if (id == Tile::cobbleWall.id)
+		range(out, id, 0, 1);
 	else if (id == Tile::tallGrass.id)
 		range(out, id, 1, 2);
 	else if (id == Tile::slabSingle.id)
@@ -178,6 +182,8 @@ void addSubtypes(int_t id, std::vector<ItemInstance> &out)
 		range(out, id, 0, 1);
 	else if (id == Items::dyePowder->getShiftedIndex())
 		range(out, id, 0, 15);
+	else if (id == Items::skull->getShiftedIndex())
+		range(out, id, 0, 4);
 	else if (id == Items::potion->getShiftedIndex())
 	{
 		out.emplace_back(id, 1, 0);

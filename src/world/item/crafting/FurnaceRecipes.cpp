@@ -35,6 +35,8 @@ FurnaceRecipes::FurnaceRecipes()
 	recipes.emplace(Items::chickenRaw->getShiftedIndex(), ItemInstance(Items::chickenCooked->getShiftedIndex(), 1, 0));
 	
 	recipes.emplace(Items::fishRaw->getShiftedIndex(), ItemInstance(Items::fishCooked->getShiftedIndex(), 1, 0));
+	recipes.emplace(Items::potato->getShiftedIndex(), ItemInstance(Items::bakedPotato->getShiftedIndex(), 1, 0));
+	recipes.emplace(Tile::emeraldOre.id, ItemInstance(Items::emerald->getShiftedIndex(), 1, 0));
 }
 
 ItemInstance FurnaceRecipes::getResult(const ItemInstance &input) const

@@ -69,6 +69,13 @@ public:
 	void tesselateStemDirTexture(Tile &tt, int_t data, int_t dir, double height, double x, double y, double z);
 	bool tesselateFenceGateInWorld(Tile &tt, int_t x, int_t y, int_t z);
 	bool tesselateLilyPadInWorld(Tile &tt, int_t x, int_t y, int_t z);
+	// 1.5.2: blocks 1.2-1.4.7 (TileRenderer152.cpp)
+	bool tesselateLogInWorld(Tile &tt, int_t x, int_t y, int_t z);
+	bool tesselateWallInWorld(Tile &tt, int_t x, int_t y, int_t z);
+	bool tesselateFlowerPotInWorld(Tile &tt, int_t x, int_t y, int_t z);
+	bool tesselateBeaconInWorld(Tile &tt, int_t x, int_t y, int_t z);
+	bool tesselateCocoaInWorld(Tile &tt, int_t x, int_t y, int_t z);
+	void tesselateCrossTexture(Tile &tt, int_t data, double x, double y, double z, float scale);
 	void tesselateTorch(Tile &tt, double x, double y, double z, double xxa, double zza);
 
 	float getLiquidHeight(int_t x, int_t y, int_t z, const Material &material);

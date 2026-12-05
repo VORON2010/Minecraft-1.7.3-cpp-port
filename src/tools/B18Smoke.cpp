@@ -130,7 +130,7 @@ bool runB18Smoke(Level &level, Player &player, int_t baseY)
 	ok &= check(seedOut.itemID == Items::melonSeeds->getShiftedIndex(), "a melon slice should craft melon seeds");
 	ItemInstance brick(Tile::brick.id, 1, 0);
 	ItemInstance slabOut = craft({{0, brick}, {1, brick}, {2, brick}});
-	ok &= check(slabOut.itemID == Tile::slabSingle.id && slabOut.itemDamage == 4 && slabOut.stackSize == 3, "bricks should craft brick slabs");
+	ok &= check(slabOut.itemID == Tile::slabSingle.id && slabOut.itemDamage == 4 && slabOut.stackSize == 6, "bricks make six brick slabs, as in 1.5.2");
 	ItemInstance stairOut = craft({{0, brick}, {3, brick}, {4, brick}, {6, brick}, {7, brick}, {8, brick}});
 	ok &= check(stairOut.itemID == Tile::stairsBrick.id && stairOut.stackSize == 4, "bricks should craft brick stairs");
 

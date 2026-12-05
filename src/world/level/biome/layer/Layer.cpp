@@ -64,7 +64,7 @@ int_t Layer::nextRandom(int_t bound)
 	return result;
 }
 
-std::vector<std::shared_ptr<Layer>> Layer::getDefaultLayers(long_t seed)
+std::vector<std::shared_ptr<Layer>> Layer::getDefaultLayers(long_t seed, const jstring &generatorName)
 {
 	Biome::init();
 
@@ -80,7 +80,9 @@ std::vector<std::shared_ptr<Layer>> Layer::getDefaultLayers(long_t seed)
 	islands = std::make_shared<AddIslandLayer>(4, islands);
 	islands = std::make_shared<AddMushroomIslandLayer>(5, islands);
 
-	const int_t zoomLevel = 4;
+	int_t zoomLevel = 4;
+	if (generatorName == u"largeBiomes")
+		zoomLevel = 6;
 
 	std::shared_ptr<Layer> riverLayer = ZoomLayer::zoom(1000, islands, 0);
 	riverLayer = std::make_shared<RiverInitLayer>(100, riverLayer);
@@ -89,37 +91,29 @@ std::vector<std::shared_ptr<Layer>> Layer::getDefaultLayers(long_t seed)
 	riverLayer = std::make_shared<SmoothLayer>(1000, riverLayer);
 
 	std::shared_ptr<Layer> biomeLayer = ZoomLayer::zoom(1000, islands, 0);
-	biomeLayer = std::make_shared<BiomeInitLayer>(200, biomeLayer);
+	biomeLayer = std::make_shared<BiomeInitLayer>(200, biomeLayer, generatorName == u"default_1_1");
 	biomeLayer = ZoomLayer::zoom(1000, biomeLayer, 2);
-
-	std::shared_ptr<Layer> temperatureLayer = std::make_shared<TemperatureLayer>(biomeLayer);
-	std::shared_ptr<Layer> downfallLayer = std::make_shared<DownfallLayer>(biomeLayer);
+	biomeLayer = std::make_shared<RegionHillsLayer>(1000, biomeLayer);
 
 	for (int_t i = 0; i < zoomLevel; ++i)
 	{
 		biomeLayer = std::make_shared<ZoomLayer>(1000 + i, biomeLayer);
 		if (i == 0)
 			biomeLayer = std::make_shared<AddIslandLayer>(3, biomeLayer);
-		if (i == 0)
+		if (i == 1)
 			biomeLayer = std::make_shared<ShoreLayer>(1000, biomeLayer);
-		temperatureLayer = std::make_shared<SmoothZoomLayer>(1000 + i, temperatureLayer);
-		temperatureLayer = std::make_shared<TemperatureMixerLayer>(temperatureLayer, biomeLayer, i);
-		downfallLayer = std::make_shared<SmoothZoomLayer>(1000 + i, downfallLayer);
-		downfallLayer = std::make_shared<DownfallMixerLayer>(downfallLayer, biomeLayer, i);
+		if (i == 1)
+			biomeLayer = std::make_shared<HumidLakesLayer>(1000, biomeLayer);
 	}
 
 	biomeLayer = std::make_shared<SmoothLayer>(1000, biomeLayer);
 	std::shared_ptr<Layer> riverMixer = std::make_shared<RiverMixerLayer>(100, biomeLayer, riverLayer);
-	temperatureLayer = SmoothZoomLayer::zoom(1000, temperatureLayer, 2);
-	downfallLayer = SmoothZoomLayer::zoom(1000, downfallLayer, 2);
 	std::shared_ptr<Layer> zoomed = std::make_shared<VoronoiZoomLayer>(10, riverMixer);
 
 	riverMixer->init(seed);
-	temperatureLayer->init(seed);
-	downfallLayer->init(seed);
 	zoomed->init(seed);
 
-	return {riverMixer, zoomed, temperatureLayer, downfallLayer};
+	return {riverMixer, zoomed};
 }
 
 std::vector<int_t> IslandLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
@@ -420,7 +414,8 @@ std::vector<int_t> SmoothLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
 
 std::vector<int_t> BiomeInitLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
 {
-	const Biome *start[] = {Biome::desert, Biome::forest, Biome::extremeHills, Biome::swampland, Biome::plains, Biome::taiga};
+	const Biome *start[] = {Biome::desert, Biome::forest, Biome::extremeHills, Biome::swampland, Biome::plains, Biome::taiga, Biome::jungle};
+	const int_t count = legacy ? 6 : 7;
 	std::vector<int_t> p = parent->getArea(xo, zo, w, h);
 	std::vector<int_t> result(static_cast<size_t>(w * h));
 	for (int_t z = 0; z < h; ++z)
@@ -434,9 +429,81 @@ std::vector<int_t> BiomeInitLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
 			else if (c == Biome::mushroomIsland->id)
 				result[x + z * w] = c;
 			else if (c == 1)
-				result[x + z * w] = start[nextRandom(6)]->id;
+				result[x + z * w] = start[nextRandom(count)]->id;
 			else
-				result[x + z * w] = Biome::icePlains->id;
+			{
+				int_t b = start[nextRandom(count)]->id;
+				result[x + z * w] = b == Biome::taiga->id ? b : Biome::icePlains->id;
+			}
+		}
+	}
+	return result;
+}
+
+std::vector<int_t> RegionHillsLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
+{
+	int_t pw = w + 2;
+	std::vector<int_t> p = parent->getArea(xo - 1, zo - 1, pw, h + 2);
+	std::vector<int_t> result(static_cast<size_t>(w * h));
+	for (int_t z = 0; z < h; ++z)
+	{
+		for (int_t x = 0; x < w; ++x)
+		{
+			initRandom(x + xo, z + zo);
+			int_t c = p[x + 1 + (z + 1) * pw];
+			if (nextRandom(3) == 0)
+			{
+				int_t hill = c;
+				if (c == Biome::desert->id)
+					hill = Biome::desertHills->id;
+				else if (c == Biome::forest->id)
+					hill = Biome::forestHills->id;
+				else if (c == Biome::taiga->id)
+					hill = Biome::taigaHills->id;
+				else if (c == Biome::plains->id)
+					hill = Biome::forest->id;
+				else if (c == Biome::icePlains->id)
+					hill = Biome::iceMountains->id;
+				else if (c == Biome::jungle->id)
+					hill = Biome::jungleHills->id;
+
+				if (hill == c)
+				{
+					result[x + z * w] = c;
+				}
+				else
+				{
+					int_t u = p[x + 1 + (z + 1 - 1) * pw];
+					int_t r = p[x + 1 + 1 + (z + 1) * pw];
+					int_t l = p[x + 1 - 1 + (z + 1) * pw];
+					int_t d = p[x + 1 + (z + 1 + 1) * pw];
+					result[x + z * w] = (u == c && r == c && l == c && d == c) ? hill : c;
+				}
+			}
+			else
+			{
+				result[x + z * w] = c;
+			}
+		}
+	}
+	return result;
+}
+
+std::vector<int_t> HumidLakesLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
+{
+	int_t pw = w + 2;
+	std::vector<int_t> p = parent->getArea(xo - 1, zo - 1, pw, h + 2);
+	std::vector<int_t> result(static_cast<size_t>(w * h));
+	for (int_t z = 0; z < h; ++z)
+	{
+		for (int_t x = 0; x < w; ++x)
+		{
+			initRandom(x + xo, z + zo);
+			int_t c = p[x + 1 + (z + 1) * pw];
+			if ((c != Biome::swampland->id || nextRandom(6) != 0) && ((c != Biome::jungle->id && c != Biome::jungleHills->id) || nextRandom(8) != 0))
+				result[x + z * w] = c;
+			else
+				result[x + z * w] = Biome::river->id;
 		}
 	}
 	return result;
@@ -448,22 +515,37 @@ std::vector<int_t> ShoreLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
 	std::vector<int_t> p = parent->getArea(xo - 1, zo - 1, pw, h + 2);
 	std::vector<int_t> result(static_cast<size_t>(w * h));
 	const int_t ocean = Biome::ocean->id;
+	const int_t hills = Biome::extremeHills->id;
 	for (int_t z = 0; z < h; ++z)
 	{
 		for (int_t x = 0; x < w; ++x)
 		{
 			initRandom(x + xo, z + zo);
 			int_t c = p[x + 1 + (z + 1) * pw];
+			int_t u = p[x + 1 + (z + 1 - 1) * pw];
+			int_t r = p[x + 1 + 1 + (z + 1) * pw];
+			int_t l = p[x + 1 - 1 + (z + 1) * pw];
+			int_t d = p[x + 1 + (z + 1 + 1) * pw];
 			if (c == Biome::mushroomIsland->id)
 			{
-				int_t u = p[x + 1 + (z + 1 - 1) * pw];
-				int_t r = p[x + 1 + 1 + (z + 1) * pw];
-				int_t l = p[x + 1 - 1 + (z + 1) * pw];
-				int_t d = p[x + 1 + (z + 1 + 1) * pw];
 				if (u != ocean && r != ocean && l != ocean && d != ocean)
 					result[x + z * w] = c;
 				else
 					result[x + z * w] = Biome::mushroomIslandShore->id;
+			}
+			else if (c != ocean && c != Biome::river->id && c != Biome::swampland->id && c != hills)
+			{
+				if (u != ocean && r != ocean && l != ocean && d != ocean)
+					result[x + z * w] = c;
+				else
+					result[x + z * w] = Biome::beach->id;
+			}
+			else if (c == hills)
+			{
+				if (u == hills && r == hills && l == hills && d == hills)
+					result[x + z * w] = c;
+				else
+					result[x + z * w] = Biome::extremeHillsEdge->id;
 			}
 			else
 			{
@@ -471,86 +553,6 @@ std::vector<int_t> ShoreLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
 			}
 		}
 	}
-	return result;
-}
-
-std::vector<int_t> TemperatureLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
-{
-	std::vector<int_t> p = parent->getArea(xo, zo, w, h);
-	std::vector<int_t> result(static_cast<size_t>(w * h));
-	for (int_t i = 0; i < w * h; ++i)
-		result[i] = Biome::biomes[p[i]]->getTemperatureInt();
-	return result;
-}
-
-std::vector<int_t> DownfallLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
-{
-	std::vector<int_t> p = parent->getArea(xo, zo, w, h);
-	std::vector<int_t> result(static_cast<size_t>(w * h));
-	for (int_t i = 0; i < w * h; ++i)
-		result[i] = Biome::biomes[p[i]]->getDownfallInt();
-	return result;
-}
-
-std::vector<int_t> SmoothZoomLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
-{
-	int_t px = xo >> 1;
-	int_t pz = zo >> 1;
-	int_t pw = (w >> 1) + 3;
-	int_t ph = (h >> 1) + 3;
-	std::vector<int_t> p = parent->getArea(px, pz, pw, ph);
-	std::vector<int_t> tmp(static_cast<size_t>(pw * 2 * ph * 2));
-	int_t ww = pw << 1;
-	for (int_t z = 0; z < ph - 1; ++z)
-	{
-		int_t row = (z << 1) * ww;
-		int_t ul = p[0 + (z + 0) * pw];
-		int_t dl = p[0 + (z + 1) * pw];
-		for (int_t x = 0; x < pw - 1; ++x)
-		{
-			initRandom((x + px) * 2, (z + pz) * 2);
-			int_t ur = p[x + 1 + (z + 0) * pw];
-			int_t dr = p[x + 1 + (z + 1) * pw];
-			tmp[row] = ul;
-			tmp[row++ + ww] = ul + (dl - ul) * nextRandom(256) / 256;
-			tmp[row] = ul + (ur - ul) * nextRandom(256) / 256;
-			int_t top = ul + (ur - ul) * nextRandom(256) / 256;
-			int_t bottom = dl + (dr - dl) * nextRandom(256) / 256;
-			tmp[row++ + ww] = top + (bottom - top) * nextRandom(256) / 256;
-			ul = ur;
-			dl = dr;
-		}
-	}
-	std::vector<int_t> result(static_cast<size_t>(w * h));
-	copyRows(tmp, pw << 1, xo, zo, w, h, result, 1);
-	return result;
-}
-
-std::shared_ptr<Layer> SmoothZoomLayer::zoom(long_t seed, std::shared_ptr<Layer> layer, int_t count)
-{
-	std::shared_ptr<Layer> result = layer;
-	for (int_t i = 0; i < count; ++i)
-		result = std::make_shared<SmoothZoomLayer>(seed + i, result);
-	return result;
-}
-
-std::vector<int_t> TemperatureMixerLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
-{
-	std::vector<int_t> b = parent->getArea(xo, zo, w, h);
-	std::vector<int_t> t = temp->getArea(xo, zo, w, h);
-	std::vector<int_t> result(static_cast<size_t>(w * h));
-	for (int_t i = 0; i < w * h; ++i)
-		result[i] = t[i] + (Biome::biomes[b[i]]->getTemperatureInt() - t[i]) / (layer * 2 + 1);
-	return result;
-}
-
-std::vector<int_t> DownfallMixerLayer::getArea(int_t xo, int_t zo, int_t w, int_t h)
-{
-	std::vector<int_t> b = parent->getArea(xo, zo, w, h);
-	std::vector<int_t> d = downfall->getArea(xo, zo, w, h);
-	std::vector<int_t> result(static_cast<size_t>(w * h));
-	for (int_t i = 0; i < w * h; ++i)
-		result[i] = d[i] + (Biome::biomes[b[i]]->getDownfallInt() - d[i]) / (layer + 1);
 	return result;
 }
 

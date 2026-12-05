@@ -10,6 +10,9 @@
 #include "world/level/tile/entity/RecordPlayerTileEntity.h"
 #include "world/level/tile/entity/DispenserTileEntity.h"
 #include "world/level/tile/entity/ChestTileEntity.h"
+#include "world/level/tile/entity/EnderChestTileEntity.h"
+#include "world/level/tile/entity/SkullTileEntity.h"
+#include "world/level/tile/entity/BeaconTileEntity.h"
 #include "world/level/tile/entity/SignTileEntity.h"
 #include "world/level/tile/entity/PistonTileEntity.h"
 #include "world/level/tile/entity/MobSpawnerTileEntity.h"
@@ -54,6 +57,12 @@ TileEntity *TileEntity::loadStatic(CompoundTag &tag)
 		tileEntity = new SignTileEntity();
 	if (id == u"Chest")
 		tileEntity = new ChestTileEntity();
+	if (id == u"Beacon")
+		tileEntity = new BeaconTileEntity();
+	if (id == u"Skull")
+		tileEntity = new SkullTileEntity();
+	if (id == u"EnderChest")
+		tileEntity = new EnderChestTileEntity();
 	if (id == u"Piston")
 		tileEntity = new PistonTileEntity();
 	if (id == u"MobSpawner")

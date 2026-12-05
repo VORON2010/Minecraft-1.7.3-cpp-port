@@ -76,6 +76,38 @@ void PlayerRenderer::setupRotations(Mob &mobBase, float bob, float bodyRot, floa
 	}
 }
 
+// 1.5.2 PlayerRenderer.bindTexture: leather is tinted and gets the _b layer, enchanted armour shines
+int_t PlayerRenderer::prepareArmorFlags(Mob &mobBase, int_t layer, float a)
+{
+	if (!prepareArmor(mobBase, layer, a))
+		return -1;
+	Player &mob = static_cast<Player &>(mobBase);
+	const ItemInstance &stack = mob.inventory.armorInventory[3 - layer];
+	auto *armorItem = dynamic_cast<ItemArmor *>(stack.getItem());
+	float br = mob.getBrightness(a);
+	if (armorItem->renderIndex == 0)
+	{
+		int_t color = armorItem->getArmorColor(stack);
+		glColor3f(br * ((color >> 16) & 255) / 255.0f, br * ((color >> 8) & 255) / 255.0f, br * (color & 255) / 255.0f);
+		return stack.isEnchanted() ? 31 : 16;
+	}
+	glColor3f(br, br, br);
+	return stack.isEnchanted() ? 15 : 1;
+}
+
+void PlayerRenderer::renderArmorPiece(Mob &mobBase, int_t layer, float a)
+{
+	Player &mob = static_cast<Player &>(mobBase);
+	const ItemInstance &stack = mob.inventory.armorInventory[3 - layer];
+	auto *armorItem = dynamic_cast<ItemArmor *>(stack.getItem());
+	if (armorItem == nullptr || entityRenderDispatcher.textures == nullptr)
+		return;
+	entityRenderDispatcher.textures->bind(entityRenderDispatcher.textures->loadTexture(
+		u"/armor/" + armorFilenamePrefix[armorItem->renderIndex] + u"_" + (layer == 2 ? u"2" : u"1") + u"_b.png"));
+	float br = mob.getBrightness(a);
+	glColor3f(br, br, br);
+}
+
 bool PlayerRenderer::prepareArmor(Mob &mobBase, int_t layer, float a)
 {
 	(void)a;

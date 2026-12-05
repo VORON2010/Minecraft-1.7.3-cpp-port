@@ -65,6 +65,12 @@ public:
 	virtual int_t getAttackDamage(const ItemInstance &stack, Entity &entity) const;
 	virtual void use(ItemInstance &stack, Level &level, Player &player) const;
 	virtual bool useOn(ItemInstance &stack, Player &player, Level &level, int_t x, int_t y, int_t z, Facing face) const;
+	// 1.5.2 useOn with the hit point inside the clicked block; by default the old one
+	virtual bool useOnHit(ItemInstance &stack, Player &player, Level &level, int_t x, int_t y, int_t z, Facing face, float clickX, float clickY, float clickZ) const
+	{
+		(void)clickX; (void)clickY; (void)clickZ;
+		return useOn(stack, player, level, x, y, z, face);
+	}
 	virtual bool hurtEnemy(ItemInstance &stack, Entity &target, Entity &attacker) const;
 	virtual void saddleEntity(ItemInstance &stack, Mob &target) const;
 	virtual bool mineBlock(ItemInstance &stack, int_t tile, int_t x, int_t y, int_t z, Entity &miner) const;
@@ -91,6 +97,8 @@ public:
 	virtual jstring getHoverName(const ItemInstance &stack) const { (void)stack; return u""; }
 	// 1.0 addHoverText: extra tooltip lines (potion effects, enchantments)
 	virtual void appendHoverText(const ItemInstance &stack, std::vector<jstring> &lines) const { (void)stack; (void)lines; }
+	// 1.5.2 Rarity as its colour code: 15 common, 14 uncommon, 11 rare, 13 epic
+	virtual int_t getRarity(const ItemInstance &stack) const;
 	// 1.0 hasEnchantmentGlint
 	virtual bool isFoil(const ItemInstance &stack) const;
 	// 1.0 getEnchantability: 0 means the enchanting table refuses it

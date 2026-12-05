@@ -133,11 +133,10 @@ void BiomeDecorator::decorate()
 
 	for (int_t i = 0; i < grassCount; ++i)
 	{
-		int_t data = 1;
 		int_t x = xo + random.nextInt(16) + 8;
 		int_t y = random.nextInt(depth);
 		int_t z = zo + random.nextInt(16) + 8;
-		TallGrassFeature(Tile::tallGrass.id, data).place(level, random, x, y, z);
+		biome.getGrassFeature(random).place(level, random, x, y, z);
 	}
 
 	for (int_t i = 0; i < deadBushCount; ++i)

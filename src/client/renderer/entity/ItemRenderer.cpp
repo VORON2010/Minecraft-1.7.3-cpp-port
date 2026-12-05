@@ -1,6 +1,8 @@
 #include "client/renderer/entity/ItemRenderer.h"
 
 #include "client/renderer/entity/EntityRenderDispatcher.h"
+#include "client/renderer/ItemInHandRenderer.h"
+#include "client/Options.h"
 #include "client/gui/Font.h"
 #include "client/renderer/Tesselator.h"
 #include "client/renderer/Textures.h"
@@ -27,10 +29,22 @@ ItemRenderer::ItemRenderer(EntityRenderDispatcher &entityRenderDispatcher) : Ent
 	shadowStrength = 0.75f;
 }
 
+bool ItemRenderer::forceRotation = false;
+
 void ItemRenderer::render(Entity &entity, double x, double y, double z, float rot, float a)
 {
+	(void)rot;
 	EntityItem &itemEntity = static_cast<EntityItem &>(entity);
 	ItemInstance &item = itemEntity.item;
+	Item *itemType = item.getItem();
+	Tile *tile = item.itemID >= 0 && item.itemID < static_cast<int_t>(Tile::tiles.size()) ? Tile::tiles[item.itemID] : nullptr;
+	if (itemType == nullptr && tile == nullptr)
+		return;
+
+	// the dispatcher has already set the light level as the current colour
+	float light[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+	glGetFloatv(GL_CURRENT_COLOR, light);
+	const float br = light[0];
 
 	random.setSeed(187);
 	glPushMatrix();
@@ -40,29 +54,29 @@ void ItemRenderer::render(Entity &entity, double x, double y, double z, float ro
 	if (item.stackSize > 1) count = 2;
 	if (item.stackSize > 5) count = 3;
 	if (item.stackSize > 20) count = 4;
+	if (item.stackSize > 40) count = 5;
 
 	glTranslatef((float)x, (float)(y + bob), (float)z);
 	glEnable(GL_RESCALE_NORMAL);
 
-	Tile *tile = item.itemID >= 0 && item.itemID < static_cast<int_t>(Tile::tiles.size()) ? Tile::tiles[item.itemID] : nullptr;
 	if (tile != nullptr && TileRenderer::canRender(tile->getRenderShape()))
 	{
 		glRotatef(spin, 0.0f, 1.0f, 0.0f);
+		if (forceRotation)
+		{
+			glScalef(1.25f, 1.25f, 1.25f);
+			glTranslatef(0.0f, 0.05f, 0.0f);
+			glRotatef(-90.0f, 0.0f, 1.0f, 0.0f);
+		}
 		bindTexture(u"/terrain.png");
 		int_t tileColor = tile->getItemColor(item.getAuxValue());
-		bool useColorMaterial = tileColor != 0xFFFFFF;
-		if (useColorMaterial)
-		{
-			glEnable(GL_COLOR_MATERIAL);
-			glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
-			float tr = static_cast<float>((tileColor >> 16) & 255) / 255.0f;
-			float tg = static_cast<float>((tileColor >> 8) & 255) / 255.0f;
-			float tb = static_cast<float>(tileColor & 255) / 255.0f;
-			glColor4f(tr, tg, tb, 1.0f);
-		}
-		float scale = 0.5f;
-		if (tile->isCubeShaped() || tile->id == Tile::pistonBase.id || tile->id == Tile::pistonStickyBase.id)
-			scale = 0.25f;
+		glEnable(GL_COLOR_MATERIAL);
+		glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+		glColor4f(((tileColor >> 16) & 255) / 255.0f * br, ((tileColor >> 8) & 255) / 255.0f * br, (tileColor & 255) / 255.0f * br, 1.0f);
+		float scale = 0.25f;
+		int_t shape = tile->getRenderShape();
+		if (shape == Tile::SHAPE_CROSS_TEXTURE || shape == Tile::SHAPE_STEM || shape == Tile::SHAPE_LEVER || shape == Tile::SHAPE_TORCH)
+			scale = 0.5f;
 		glScalef(scale, scale, scale);
 		for (int_t i = 0; i < count; ++i)
 		{
@@ -82,72 +96,129 @@ void ItemRenderer::render(Entity &entity, double x, double y, double z, float ro
 				glDisable(GL_BLEND);
 			glPopMatrix();
 		}
-		if (useColorMaterial)
-			glDisable(GL_COLOR_MATERIAL);
-		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+		glDisable(GL_COLOR_MATERIAL);
+	}
+	else if (itemType != nullptr && itemType->hasMultipleLayers())
+	{
+		if (forceRotation)
+		{
+			glScalef(0.5128205f, 0.5128205f, 0.5128205f);
+			glTranslatef(0.0f, -0.05f, 0.0f);
+		}
+		else
+			glScalef(0.5f, 0.5f, 0.5f);
+		bindTexture(u"/gui/items.png");
+		for (int_t layer = 0; layer <= 1; ++layer)
+		{
+			random.setSeed(187);
+			int_t col = renderWithColor ? itemType->getLayerColor(item, layer) : 0xFFFFFF;
+			float r = ((col >> 16) & 255) / 255.0f, g = ((col >> 8) & 255) / 255.0f, b = (col & 255) / 255.0f;
+			renderSprite(itemEntity, itemType->getLayerIcon(item, layer), count, a, r * br, g * br, b * br);
+		}
 	}
 	else
 	{
-		glScalef(0.5f, 0.5f, 0.5f);
-		int_t icon = item.getIcon();
-		bool layered = item.getItem() != nullptr && item.getItem()->hasMultipleLayers();
-		if (item.itemID < 256)
-			bindTexture(u"/terrain.png");
-		else
-			bindTexture(u"/gui/items.png");
-		glEnable(GL_ALPHA_TEST);
-		glAlphaFunc(GL_GREATER, 0.1f);
-		Tesselator &t = Tesselator::instance;
-		float u0 = (icon % 16 * 16 + 0) / 256.0f;
-		float u1 = (icon % 16 * 16 + 16) / 256.0f;
-		float v0 = (icon / 16 * 16 + 0) / 256.0f;
-		float v1 = (icon / 16 * 16 + 16) / 256.0f;
-		float xo = 0.5f;
-		float yo = 0.25f;
-		for (int_t i = 0; i < count; ++i)
+		if (forceRotation)
 		{
-			glPushMatrix();
-			if (i > 0)
-				glTranslatef((random.nextFloat() * 2.0f - 1.0f) * 0.3f,
-					(random.nextFloat() * 2.0f - 1.0f) * 0.3f,
-					(random.nextFloat() * 2.0f - 1.0f) * 0.3f);
-			glRotatef(180.0f - entityRenderDispatcher.playerRotY, 0.0f, 1.0f, 0.0f);
-			if (layered)
-			{
-				// 1.4.7 requiresMultipleRenderPasses: each layer with its own icon and tint
-				for (int_t layer = 0; layer <= 1; ++layer)
-				{
-					int_t li = item.getItem()->getLayerIcon(item, layer);
-					int_t col = item.getItem()->getLayerColor(item, layer);
-					glColor4f(((col >> 16) & 255) / 255.0f, ((col >> 8) & 255) / 255.0f, (col & 255) / 255.0f, 1.0f);
-					float pu0 = (li % 16 * 16) / 256.0f, pu1 = (li % 16 * 16 + 16) / 256.0f;
-					float pv0 = (li / 16 * 16) / 256.0f, pv1 = (li / 16 * 16 + 16) / 256.0f;
-					t.begin();
-					t.normal(0.0f, 1.0f, 0.0f);
-					t.vertexUV(0.0f - xo, 0.0f - yo, 0.0, pu0, pv1);
-					t.vertexUV(1.0f - xo, 0.0f - yo, 0.0, pu1, pv1);
-					t.vertexUV(1.0f - xo, 1.0f - yo, 0.0, pu1, pv0);
-					t.vertexUV(0.0f - xo, 1.0f - yo, 0.0, pu0, pv0);
-					t.end();
-				}
-				glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-			}
-			else
-			{
-				t.begin();
-				t.normal(0.0f, 1.0f, 0.0f);
-				t.vertexUV(0.0f - xo, 0.0f - yo, 0.0, u0, v1);
-				t.vertexUV(1.0f - xo, 0.0f - yo, 0.0, u1, v1);
-				t.vertexUV(1.0f - xo, 1.0f - yo, 0.0, u1, v0);
-				t.vertexUV(0.0f - xo, 1.0f - yo, 0.0, u0, v0);
-				t.end();
-			}
-			glPopMatrix();
+			glScalef(0.5128205f, 0.5128205f, 0.5128205f);
+			glTranslatef(0.0f, -0.05f, 0.0f);
 		}
+		else
+			glScalef(0.5f, 0.5f, 0.5f);
+		int_t col = renderWithColor && itemType != nullptr ? itemType->getLayerColor(item, 0) : 0xFFFFFF;
+		float r = ((col >> 16) & 255) / 255.0f, g = ((col >> 8) & 255) / 255.0f, b = (col & 255) / 255.0f;
+		renderSprite(itemEntity, item.getIcon(), count, a, r * br, g * br, b * br);
 	}
 
+	glColor4f(br, br, br, 1.0f);
 	glDisable(GL_RESCALE_NORMAL);
 	glPopMatrix();
+}
+
+void ItemRenderer::renderSprite(EntityItem &itemEntity, int_t icon, int_t count, float a, float r, float g, float b)
+{
+	ItemInstance &item = itemEntity.item;
+	Tesselator &t = Tesselator::instance;
+	float uMin = (icon % 16 * 16 + 0) / 256.0f;
+	float uMax = (icon % 16 * 16 + 16) / 256.0f;
+	float vMin = (icon / 16 * 16 + 0) / 256.0f;
+	float vMax = (icon / 16 * 16 + 16) / 256.0f;
+	const float w = 1.0f, xo = 0.5f, yo = 0.25f;
+	const jstring atlas = item.itemID < 256 ? u"/terrain.png" : u"/gui/items.png";
+
+	if (entityRenderDispatcher.options != nullptr && entityRenderDispatcher.options->fancyGraphics)
+	{
+		glPushMatrix();
+		if (forceRotation)
+			glRotatef(180.0f, 0.0f, 1.0f, 0.0f);
+		else
+			glRotatef(((itemEntity.age + a) / 20.0f + itemEntity.bobOffs) * (180.0f / Mth::PI), 0.0f, 1.0f, 0.0f);
+		const float depth = 0.0625f;
+		const float gap = 0.021875f;
+		int_t size = item.stackSize;
+		int_t layers = size < 2 ? 1 : (size < 16 ? 2 : (size < 32 ? 3 : 4));
+		glTranslatef(-xo, -yo, -((depth + gap) * layers / 2.0f));
+		for (int_t i = 0; i < layers; ++i)
+		{
+			glTranslatef(0.0f, 0.0f, depth + gap);
+			bindTexture(atlas);
+			glColor4f(r, g, b, 1.0f);
+			HeldItemRenderer::drawExtruded(uMax, uMin, vMin, vMax, depth);
+			if (item.isFoil())
+			{
+				glDepthFunc(GL_EQUAL);
+				glDisable(GL_LIGHTING);
+				bindTexture(u"%blur%/misc/glint.png");
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_SRC_COLOR, GL_ONE);
+				float c = 0.76f;
+				glColor4f(0.5f * c, 0.25f * c, 0.8f * c, 1.0f);
+				glMatrixMode(GL_TEXTURE);
+				const float gs = 0.125f;
+				glPushMatrix();
+				glScalef(gs, gs, gs);
+				float shift = static_cast<float>(System::currentTimeMillis() % 3000) / 3000.0f * 8.0f;
+				glTranslatef(shift, 0.0f, 0.0f);
+				glRotatef(-50.0f, 0.0f, 0.0f, 1.0f);
+				HeldItemRenderer::drawExtruded(0.0f, 1.0f, 0.0f, 1.0f, depth);
+				glPopMatrix();
+				glPushMatrix();
+				glScalef(gs, gs, gs);
+				shift = static_cast<float>(System::currentTimeMillis() % 4873) / 4873.0f * 8.0f;
+				glTranslatef(-shift, 0.0f, 0.0f);
+				glRotatef(10.0f, 0.0f, 0.0f, 1.0f);
+				HeldItemRenderer::drawExtruded(0.0f, 1.0f, 0.0f, 1.0f, depth);
+				glPopMatrix();
+				glMatrixMode(GL_MODELVIEW);
+				glDisable(GL_BLEND);
+				glEnable(GL_LIGHTING);
+				glDepthFunc(GL_LEQUAL);
+			}
+		}
+		glPopMatrix();
+		return;
+	}
+
+	bindTexture(atlas);
+	for (int_t i = 0; i < count; ++i)
+	{
+		glPushMatrix();
+		if (i > 0)
+			glTranslatef((random.nextFloat() * 2.0f - 1.0f) * 0.3f,
+				(random.nextFloat() * 2.0f - 1.0f) * 0.3f,
+				(random.nextFloat() * 2.0f - 1.0f) * 0.3f);
+		if (!forceRotation)
+			glRotatef(180.0f - entityRenderDispatcher.playerRotY, 0.0f, 1.0f, 0.0f);
+		glColor4f(r, g, b, 1.0f);
+		t.begin();
+		t.normal(0.0f, 1.0f, 0.0f);
+		t.vertexUV(0.0f - xo, 0.0f - yo, 0.0, uMin, vMax);
+		t.vertexUV(w - xo, 0.0f - yo, 0.0, uMax, vMax);
+		t.vertexUV(w - xo, 1.0f - yo, 0.0, uMax, vMin);
+		t.vertexUV(0.0f - xo, 1.0f - yo, 0.0, uMin, vMin);
+		t.end();
+		glPopMatrix();
+	}
 }
 
 void ItemRenderer::renderGuiItem(Font &font, Textures &textures, ItemInstance &item, int_t x, int_t y)

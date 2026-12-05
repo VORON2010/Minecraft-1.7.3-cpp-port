@@ -63,6 +63,9 @@ public:
 	std::vector<std::pair<short_t, short_t>> storedEnchantments;
 	int_t repairCost = 0;
 	jstring customName;
+	// 1.4 tag.display.color (dyed leather, -1 none) and tag.display.Lore
+	int_t displayColor = -1;
+	std::vector<jstring> lore;
 	// every other key of the item tag (book pages, title, author...), kept as is; treat as read-only and replace it to change
 	std::shared_ptr<CompoundTag> otherTag;
 
@@ -95,6 +98,7 @@ public:
 	void useTimeDepleted(Level &level, Player &player);
 	void releaseUsing(Level &level, Player &player, int_t remainingTime);
 	bool useOn(Player &player, Level &level, int_t x, int_t y, int_t z, Facing face);
+	bool useOn(Player &player, Level &level, int_t x, int_t y, int_t z, Facing face, float clickX, float clickY, float clickZ);
 	void damageItem(int_t amount, Entity &entity);
 	bool hurtEnemy(Entity &target, Entity &attacker);
 	void saddleEntity(Mob &target);

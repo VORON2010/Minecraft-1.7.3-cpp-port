@@ -23,6 +23,14 @@ TextureCompassFX::TextureCompassFX(Minecraft &minecraft) : TextureFX(COMPASS_ICO
 
 void TextureCompassFX::onTick()
 {
+	if (minecraft.level != nullptr && minecraft.player != nullptr)
+		update(minecraft.player->x, minecraft.player->z, minecraft.player->yRot, false, false);
+	else
+		update(0.0, 0.0, 0.0, true, false);
+}
+
+void TextureCompassFX::update(double posX, double posZ, double yaw, bool findSpawn, bool instant)
+{
 	for (int_t i = 0; i < TileSize::numPixels; ++i)
 	{
 		int_t alpha = (compassIconImageData[i] >> 24) & 255;
@@ -37,28 +45,33 @@ void TextureCompassFX::onTick()
 	}
 
 	double angle = 0.0;
-	if (minecraft.level != nullptr && minecraft.player != nullptr)
+	if (minecraft.level != nullptr && !findSpawn)
 	{
-		double dx = static_cast<double>(minecraft.level->xSpawn) - minecraft.player->x;
-		double dz = static_cast<double>(minecraft.level->zSpawn) - minecraft.player->z;
-		angle = static_cast<double>(minecraft.player->yRot - 90.0f) * 3.141592653589793 / 180.0 - std::atan2(dz, dx);
+		double dx = static_cast<double>(minecraft.level->xSpawn) - posX;
+		double dz = static_cast<double>(minecraft.level->zSpawn) - posZ;
+		angle = (yaw - 90.0) * 3.141592653589793 / 180.0 - std::atan2(dz, dx);
 		if (minecraft.level->dimension != nullptr && minecraft.level->dimension->foggy)
 			angle = Math::random() * static_cast<double>(Mth::PI) * 2.0;
 	}
 
-	double delta = angle - rotation;
-	while (delta < -3.141592653589793)
-		delta += 6.283185307179586;
-	while (delta >= 3.141592653589793)
-		delta -= 6.283185307179586;
-	if (delta < -1.0)
-		delta = -1.0;
-	if (delta > 1.0)
-		delta = 1.0;
+	if (instant)
+		rotation = angle;
+	else
+	{
+		double delta = angle - rotation;
+		while (delta < -3.141592653589793)
+			delta += 6.283185307179586;
+		while (delta >= 3.141592653589793)
+			delta -= 6.283185307179586;
+		if (delta < -1.0)
+			delta = -1.0;
+		if (delta > 1.0)
+			delta = 1.0;
 
-	rotationDelta += delta * 0.1;
-	rotationDelta *= 0.8;
-	rotation += rotationDelta;
+		rotationDelta += delta * 0.1;
+		rotationDelta *= 0.8;
+		rotation += rotationDelta;
+	}
 	double sinRot = std::sin(rotation);
 	double cosRot = std::cos(rotation);
 

@@ -233,25 +233,24 @@ void InventoryScreen::render(int_t xm, int_t ym, float a)
 	glDisable(GL_LIGHTING);
 	glDisable(GL_DEPTH_TEST);
 	renderLabels();
+	std::vector<jstring> tooltip;
 	if (carried == nullptr && hoveredSlot != SLOT_NONE)
 	{
 		const ItemInstance *hoveredItem = getSlotItem(hoveredSlot);
 		if (hoveredItem != nullptr && !hoveredItem->isEmpty())
-		{
-			jstring tooltip = getTooltipName(*hoveredItem);
-			if (!tooltip.empty())
-			{
-				int_t tooltipX = relX + 12;
-				int_t tooltipY = relY - 12;
-				int_t tooltipW = font.width(tooltip);
-				fillGradient(tooltipX - 3, tooltipY - 3, tooltipX + tooltipW + 3, tooltipY + 11, 0xC0000000, 0xC0000000);
-				font.drawShadow(tooltip, tooltipX, tooltipY, 0xFFFFFF);
-			}
-		}
+			tooltip = getTooltipLines(*hoveredItem, &minecraft.options);
 	}
 	glEnable(GL_LIGHTING);
 	glEnable(GL_DEPTH_TEST);
 	glPopMatrix();
+	if (!tooltip.empty())
+	{
+		glDisable(GL_LIGHTING);
+		glDisable(GL_DEPTH_TEST);
+		renderTooltip(tooltip, xm + 12, ym - 12);
+		glEnable(GL_LIGHTING);
+		glEnable(GL_DEPTH_TEST);
+	}
 
 	glDisable(GL_LIGHTING);
 	glDisable(GL_DEPTH_TEST);

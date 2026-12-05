@@ -254,7 +254,7 @@ bool ChestTile::use(Level &level, int_t x, int_t y, int_t z, Player &player)
 		auto other = std::dynamic_pointer_cast<ChestTileEntity>(level.getTileEntity(x - 1, y, z));
 		if (other != nullptr)
 		{
-			localPlayer->startChest(std::make_shared<CompoundContainer>(u"Large chest", other, chest));
+			localPlayer->startChest(std::make_shared<CompoundContainer>(u"container.chestDouble", other, chest));
 			return true;
 		}
 	}
@@ -263,7 +263,7 @@ bool ChestTile::use(Level &level, int_t x, int_t y, int_t z, Player &player)
 		auto other = std::dynamic_pointer_cast<ChestTileEntity>(level.getTileEntity(x + 1, y, z));
 		if (other != nullptr)
 		{
-			localPlayer->startChest(std::make_shared<CompoundContainer>(u"Large chest", chest, other));
+			localPlayer->startChest(std::make_shared<CompoundContainer>(u"container.chestDouble", chest, other));
 			return true;
 		}
 	}
@@ -272,7 +272,7 @@ bool ChestTile::use(Level &level, int_t x, int_t y, int_t z, Player &player)
 		auto other = std::dynamic_pointer_cast<ChestTileEntity>(level.getTileEntity(x, y, z - 1));
 		if (other != nullptr)
 		{
-			localPlayer->startChest(std::make_shared<CompoundContainer>(u"Large chest", other, chest));
+			localPlayer->startChest(std::make_shared<CompoundContainer>(u"container.chestDouble", other, chest));
 			return true;
 		}
 	}
@@ -281,7 +281,7 @@ bool ChestTile::use(Level &level, int_t x, int_t y, int_t z, Player &player)
 		auto other = std::dynamic_pointer_cast<ChestTileEntity>(level.getTileEntity(x, y, z + 1));
 		if (other != nullptr)
 		{
-			localPlayer->startChest(std::make_shared<CompoundContainer>(u"Large chest", chest, other));
+			localPlayer->startChest(std::make_shared<CompoundContainer>(u"container.chestDouble", chest, other));
 			return true;
 		}
 	}

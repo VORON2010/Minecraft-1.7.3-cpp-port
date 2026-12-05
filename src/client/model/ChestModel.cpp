@@ -1,4 +1,7 @@
 #include "client/model/ChestModel.h"
+#include "world/level/tile/Tile.h"
+#include "world/level/tile/EnderChestTile.h"
+#include "world/level/tile/entity/EnderChestTileEntity.h"
 
 #include <ctime>
 
@@ -100,9 +103,40 @@ void setTextures(Textures &textures)
 	itemTextures = &textures;
 }
 
-void renderItem()
+void renderEnder(EnderChestTileEntity *chest, int_t data, double x, double y, double z, float a, Textures &textures)
 {
-	if (itemTextures != nullptr)
+	static ChestModel model(false);
+	glBindTexture(GL_TEXTURE_2D, textures.loadTexture(u"/item/enderchest.png"));
+	glPushMatrix();
+	glEnable(GL_RESCALE_NORMAL);
+	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+	glTranslatef(static_cast<float>(x), static_cast<float>(y) + 1.0f, static_cast<float>(z) + 1.0f);
+	glScalef(1.0f, -1.0f, -1.0f);
+	glTranslatef(0.5f, 0.5f, 0.5f);
+	int_t rot = 0;
+	if (data == 2) rot = 180;
+	if (data == 3) rot = 0;
+	if (data == 4) rot = 90;
+	if (data == 5) rot = -90;
+	glRotatef(static_cast<float>(rot), 0.0f, 1.0f, 0.0f);
+	glTranslatef(-0.5f, -0.5f, -0.5f);
+	float open = chest != nullptr ? chest->oOpenness + (chest->openness - chest->oOpenness) * a : 0.0f;
+	open = 1.0f - open;
+	open = 1.0f - open * open * open;
+	model.lid.xRot = -(open * Mth::PI / 2.0f);
+	model.render();
+	glDisable(GL_RESCALE_NORMAL);
+	glPopMatrix();
+	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+}
+
+void renderItem(int_t tileId)
+{
+	if (itemTextures == nullptr)
+		return;
+	if (tileId == Tile::enderChest.id)
+		renderEnder(nullptr, 0, 0.0, 0.0, 0.0, 0.0f, *itemTextures);
+	else
 		render(nullptr, 0, 0.0, 0.0, 0.0, 0.0f, *itemTextures);
 }
 

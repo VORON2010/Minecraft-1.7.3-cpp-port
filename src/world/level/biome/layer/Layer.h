@@ -3,9 +3,10 @@
 #include <memory>
 #include <vector>
 
+#include "java/String.h"
 #include "java/Type.h"
 
-// The b1.8 / 1.0 biome layer stack (GenLayer). Each layer turns a parent int grid into a new one.
+// Biome layer stack from 1.5.2 (GenLayer). Each layer turns a parent int grid into a new one.
 class Layer
 {
 private:
@@ -26,8 +27,8 @@ public:
 	virtual void init(long_t worldSeed);
 	virtual std::vector<int_t> getArea(int_t xo, int_t zo, int_t w, int_t h) = 0;
 
-	// returns {noise biomes (1:4), biomes (1:1), temperatures, downfalls}
-	static std::vector<std::shared_ptr<Layer>> getDefaultLayers(long_t seed);
+	// Layer.init из 1.5.2: {биомы 1:4, биомы 1:1}. generatorName - тип мира ("default", "largeBiomes", "default_1_1")
+	static std::vector<std::shared_ptr<Layer>> getDefaultLayers(long_t seed, const jstring &generatorName);
 };
 
 class IslandLayer : public Layer
@@ -104,8 +105,10 @@ public:
 
 class BiomeInitLayer : public Layer
 {
+	bool legacy;
+
 public:
-	BiomeInitLayer(long_t seed, std::shared_ptr<Layer> parent) : Layer(seed) { this->parent = parent; }
+	BiomeInitLayer(long_t seed, std::shared_ptr<Layer> parent, bool legacy) : Layer(seed), legacy(legacy) { this->parent = parent; }
 	std::vector<int_t> getArea(int_t xo, int_t zo, int_t w, int_t h) override;
 };
 
@@ -116,47 +119,17 @@ public:
 	std::vector<int_t> getArea(int_t xo, int_t zo, int_t w, int_t h) override;
 };
 
-class TemperatureLayer : public Layer
+class RegionHillsLayer : public Layer
 {
 public:
-	explicit TemperatureLayer(std::shared_ptr<Layer> parent) : Layer(0) { this->parent = parent; }
+	RegionHillsLayer(long_t seed, std::shared_ptr<Layer> parent) : Layer(seed) { this->parent = parent; }
 	std::vector<int_t> getArea(int_t xo, int_t zo, int_t w, int_t h) override;
 };
 
-class DownfallLayer : public Layer
+class HumidLakesLayer : public Layer
 {
 public:
-	explicit DownfallLayer(std::shared_ptr<Layer> parent) : Layer(0) { this->parent = parent; }
-	std::vector<int_t> getArea(int_t xo, int_t zo, int_t w, int_t h) override;
-};
-
-class SmoothZoomLayer : public Layer
-{
-public:
-	SmoothZoomLayer(long_t seed, std::shared_ptr<Layer> parent) : Layer(seed) { this->parent = parent; }
-	std::vector<int_t> getArea(int_t xo, int_t zo, int_t w, int_t h) override;
-	static std::shared_ptr<Layer> zoom(long_t seed, std::shared_ptr<Layer> layer, int_t count);
-};
-
-class TemperatureMixerLayer : public Layer
-{
-private:
-	std::shared_ptr<Layer> temp;
-	int_t layer;
-
-public:
-	TemperatureMixerLayer(std::shared_ptr<Layer> temp, std::shared_ptr<Layer> parent, int_t layer) : Layer(0), temp(temp), layer(layer) { this->parent = parent; }
-	std::vector<int_t> getArea(int_t xo, int_t zo, int_t w, int_t h) override;
-};
-
-class DownfallMixerLayer : public Layer
-{
-private:
-	std::shared_ptr<Layer> downfall;
-	int_t layer;
-
-public:
-	DownfallMixerLayer(std::shared_ptr<Layer> downfall, std::shared_ptr<Layer> parent, int_t layer) : Layer(0), downfall(downfall), layer(layer) { this->parent = parent; }
+	HumidLakesLayer(long_t seed, std::shared_ptr<Layer> parent) : Layer(seed) { this->parent = parent; }
 	std::vector<int_t> getArea(int_t xo, int_t zo, int_t w, int_t h) override;
 };
 

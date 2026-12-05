@@ -1132,7 +1132,7 @@ void SPCCommand::execute(Minecraft &mc, const jstring &input)
 		if (parts.size() >= 2 && parts[1] == u"clear")
 		{
 			mc.player->removeAllEffects();
-			addMessage(u"§7Effects cleared");
+			addMessage(u"\u00a77Effects cleared");
 			return;
 		}
 		long_t id = 0, seconds = 30, amplifier = 0;
@@ -1146,7 +1146,7 @@ void SPCCommand::execute(Minecraft &mc, const jstring &input)
 		if (parts.size() >= 4)
 			parseLong(parts[3], amplifier);
 		mc.player->addEffect(MobEffectInstance(static_cast<int_t>(id), static_cast<int_t>(seconds * 20), static_cast<int_t>(amplifier)));
-		addMessage(u"§7Effect " + MobEffect::effects[id]->getDescriptionId() + u" for " + String::toString(seconds) + u"s");
+		addMessage(u"\u00a77Effect " + MobEffect::effects[id]->getDescriptionId() + u" for " + String::toString(seconds) + u"s");
 		return;
 	}
 

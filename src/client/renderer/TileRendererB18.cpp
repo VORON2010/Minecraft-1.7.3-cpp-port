@@ -31,14 +31,14 @@ bool TileRenderer::tesselatePaneInWorld(Tile &tt, int_t x, int_t y, int_t z)
 	}
 
 	int_t var69 = (var64 & 15) << 4;
-	int_t var15 = var64 & 240;
+	int_t var15 = var64 & ~15;
 	double var16 = (double)((float)var69 / 256.0f);
 	double var18 = (double)(((float)var69 + 7.99f) / 256.0f);
 	double var20 = (double)(((float)var69 + 15.99f) / 256.0f);
 	double var22 = (double)((float)var15 / 256.0f);
 	double var24 = (double)(((float)var15 + 15.99f) / 256.0f);
 	int_t var26 = (var66 & 15) << 4;
-	int_t var27 = var66 & 240;
+	int_t var27 = var66 & ~15;
 	double var28 = (double)((float)(var26 + 7) / 256.0f);
 	double var30 = (double)(((float)var26 + 8.99f) / 256.0f);
 	double var32 = (double)((float)var27 / 256.0f);
@@ -395,7 +395,7 @@ bool TileRenderer::tesselateVineInWorld(Tile &tt, int_t x, int_t y, int_t z)
 	t.color(br * ((col >> 16) & 0xFF) / 255.0f, br * ((col >> 8) & 0xFF) / 255.0f, br * (col & 0xFF) / 255.0f);
 
 	int_t var8 = (var6 & 15) << 4;
-	int_t var22 = var6 & 240;
+	int_t var22 = var6 & ~15;
 	double var23 = (double)((float)var8 / 256.0f);
 	double var12 = (double)(((float)var8 + 15.99f) / 256.0f);
 	double var14 = (double)((float)var22 / 256.0f);
@@ -487,7 +487,7 @@ void TileRenderer::tesselateStemTexture(Tile &tt, int_t data, double height, dou
 		tex = fixedTexture;
 
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	double u0 = (double)((float)xt / 256.0f);
 	double u1 = (double)(((float)xt + 15.99f) / 256.0f);
 	double v0 = (double)((float)yt / 256.0f);
@@ -522,7 +522,7 @@ void TileRenderer::tesselateStemDirTexture(Tile &tt, int_t data, int_t dir, doub
 		tex = fixedTexture;
 
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	double u0 = (double)((float)xt / 256.0f);
 	double u1 = (double)(((float)xt + 15.99f) / 256.0f);
 	double v0 = (double)((float)yt / 256.0f);
@@ -656,7 +656,7 @@ bool TileRenderer::tesselateLilyPadInWorld(Tile &tt, int_t x, int_t y, int_t z)
 		tex = fixedTexture;
 
 	int_t xt = (tex & 15) << 4;
-	int_t yt = tex & 240;
+	int_t yt = tex & ~15;
 	float h = 0.015625f;
 	double u0 = static_cast<double>(static_cast<float>(xt) / 256.0f);
 	double u1 = static_cast<double>((static_cast<float>(xt) + 15.99f) / 256.0f);

@@ -1,3 +1,4 @@
+#include "client/particle/FireworksParticles.h"
 #include "client/model/BookModel.h"
 #include "client/renderer/rt/RayTracer.h"
 #include "world/level/tile/EnchantmentTableTile.h"
@@ -40,6 +41,11 @@
 #include "world/level/tile/entity/MobSpawnerTileEntity.h"
 #include "world/level/tile/entity/SignTileEntity.h"
 #include "world/level/tile/entity/ChestTileEntity.h"
+#include "world/level/tile/entity/EnderChestTileEntity.h"
+#include "world/level/tile/entity/SkullTileEntity.h"
+#include "client/model/SkullModel.h"
+#include "client/renderer/BeaconRenderer.h"
+#include "world/level/tile/entity/BeaconTileEntity.h"
 #include "client/model/ChestModel.h"
 #include "world/level/tile/entity/PistonTileEntity.h"
 
@@ -322,6 +328,28 @@ void LevelRenderer::renderEntities(Vec3 &cam, Culler &culler, float a)
 			glColor3f(brightness, brightness, brightness);
 			ChestRenderer::render(chest.get(), level->getData(chest->x, chest->y, chest->z), chest->x - EntityRenderDispatcher::xOff,
 				chest->y - EntityRenderDispatcher::yOff, chest->z - EntityRenderDispatcher::zOff, a, mc.textures);
+			glColor3f(1.0f, 1.0f, 1.0f);
+		}
+
+		if (auto beaconEntity = std::dynamic_pointer_cast<BeaconTileEntity>(tileEntity))
+			BeaconRenderer::render(*beaconEntity, level->time, beaconEntity->x - EntityRenderDispatcher::xOff, beaconEntity->y - EntityRenderDispatcher::yOff,
+				beaconEntity->z - EntityRenderDispatcher::zOff, a, mc.textures);
+
+		if (auto skull = std::dynamic_pointer_cast<SkullTileEntity>(tileEntity))
+		{
+			float brightness = level->getBrightness(skull->x, skull->y, skull->z);
+			glColor3f(brightness, brightness, brightness);
+			SkullRenderer::render(*skull, level->getData(skull->x, skull->y, skull->z), skull->x - EntityRenderDispatcher::xOff,
+				skull->y - EntityRenderDispatcher::yOff, skull->z - EntityRenderDispatcher::zOff, mc.textures);
+			glColor3f(1.0f, 1.0f, 1.0f);
+		}
+
+		if (auto ender = std::dynamic_pointer_cast<EnderChestTileEntity>(tileEntity))
+		{
+			float brightness = level->getBrightness(ender->x, ender->y, ender->z);
+			glColor3f(brightness, brightness, brightness);
+			ChestRenderer::renderEnder(ender.get(), level->getData(ender->x, ender->y, ender->z), ender->x - EntityRenderDispatcher::xOff,
+				ender->y - EntityRenderDispatcher::yOff, ender->z - EntityRenderDispatcher::zOff, a, mc.textures);
 			glColor3f(1.0f, 1.0f, 1.0f);
 		}
 
@@ -1417,6 +1445,13 @@ void LevelRenderer::playSound(const jstring &name, double x, double y, double z,
 		mc.soundEngine.play(name, (float)x, (float)y, (float)z, volume, pitch);
 }
 
+void LevelRenderer::addFireworksParticle(double x, double y, double z, double xa, double ya, double za, const CompoundTag *fireworks)
+{
+	if (level == nullptr)
+		return;
+	mc.particleEngine.add(std::make_unique<FireworksParticles::Starter>(*level, x, y, z, xa, ya, za, mc.particleEngine, fireworks));
+}
+
 void LevelRenderer::addParticle(const jstring &name, double x, double y, double z, double xa, double ya, double za)
 {
 	if (mc.player == nullptr || level == nullptr)
@@ -1431,6 +1466,11 @@ void LevelRenderer::addParticle(const jstring &name, double x, double y, double 
 	if (name == u"largeexplode")
 	{
 		mc.particleEngine.add(std::make_unique<LargeExplosionParticle>(mc.textures, *level, x, y, z, xa));
+		return;
+	}
+	if (name == u"fireworksSpark")
+	{
+		mc.particleEngine.add(std::make_unique<FireworksParticles::Spark>(*level, x, y, z, xa, ya, za, mc.particleEngine));
 		return;
 	}
 
@@ -1509,6 +1549,13 @@ void LevelRenderer::addParticle(const jstring &name, double x, double y, double 
 	{
 		auto particle = std::make_unique<SpellParticle>(*level, x, y, z, xa, ya, za);
 		particle->setBaseTex(144);
+		mc.particleEngine.add(std::move(particle));
+	}
+	else if (name == u"mobSpellAmbient")
+	{
+		auto particle = std::make_unique<SpellParticle>(*level, x, y, z, 0.0, 0.0, 0.0);
+		particle->setAlpha(0.15f);
+		particle->setColor(static_cast<float>(xa), static_cast<float>(ya), static_cast<float>(za));
 		mc.particleEngine.add(std::move(particle));
 	}
 	else if (name == u"spell" || name == u"mobSpell")

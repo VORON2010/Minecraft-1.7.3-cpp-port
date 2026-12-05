@@ -1,4 +1,5 @@
 #include "world/item/PotionItem.h"
+#include "world/item/enchantment/Enchantment.h"
 #include "world/level/tile/SnowTile.h"
 #include "world/level/tile/DeadBushTile.h"
 #include "world/level/tile/TallGrassTile.h"
@@ -127,7 +128,7 @@ void PotionItem::appendHoverText(const ItemInstance &stack, std::vector<jstring>
 	const std::vector<MobEffectInstance> &effects = getMobEffects(stack.itemDamage);
 	if (effects.empty())
 	{
-		lines.push_back(u"§7" + tr(u"potion.empty"));
+		lines.push_back(u"\u00a77" + tr(u"potion.empty"));
 		return;
 	}
 	for (const MobEffectInstance &e : effects)
@@ -138,7 +139,7 @@ void PotionItem::appendHoverText(const ItemInstance &stack, std::vector<jstring>
 			line += u" " + tr(u"potion.potency." + String::toString(e.getAmplifier()));
 		if (e.getDuration() > 20)
 			line += u" (" + MobEffectInstance::formatDuration(e) + u")";
-		lines.push_back((effect->isHarmful() ? u"§c" : u"§7") + line);
+		lines.push_back((effect->isHarmful() ? u"\u00a7c" : u"\u00a77") + line);
 	}
 }
 
@@ -235,4 +236,12 @@ int_t PotionItem::getLayerIcon(const ItemInstance &stack, int_t layer) const
 int_t PotionItem::getLayerColor(const ItemInstance &stack, int_t layer) const
 {
 	return layer > 0 ? 0xFFFFFF : getColor(stack.getAuxValue());
+}
+
+// 1.5.2 EnchantedBookItem.addHoverText: the stored enchantments
+void EnchantedBookItem::appendHoverText(const ItemInstance &stack, std::vector<jstring> &lines) const
+{
+	for (const auto &e : stack.storedEnchantments)
+		if (e.first >= 0 && e.first < 256 && Enchantment::enchantments[e.first] != nullptr)
+			lines.push_back(Enchantment::enchantments[e.first]->getFullname(e.second));
 }

@@ -242,3 +242,22 @@ B173_TRACE_GL(void, glViewport, (GLint x, GLint y, GLsizei width, GLsizei height
 #define glVertexPointer GLTrace::glVertexPointer
 #define glViewport GLTrace::glViewport
 #endif
+
+// terrain.png в 1.5.2 вырос до 256x512 (32 строки ячеек). все формулы UV по-прежнему считают
+// строку как v = row / 16, а пока атлас блоков привязан к нулевому блоку текстур, матрица
+// текстуры сжимает v под реальную высоту. см. pc/TerrainAtlasGL.cpp
+#ifndef MC_NO_GL_WRAP
+void mcBindTexture(GLenum target, GLuint id);
+void mcActiveTexture(GLenum unit);
+#undef glBindTexture
+#define glBindTexture mcBindTexture
+#undef glActiveTexture
+#define glActiveTexture mcActiveTexture
+#endif
+
+namespace TerrainAtlas
+{
+	// id текстуры terrain.png и сжатие v (ширина / высота атласа)
+	void setTexture(GLuint id, int width, int height);
+	float vScale();
+}

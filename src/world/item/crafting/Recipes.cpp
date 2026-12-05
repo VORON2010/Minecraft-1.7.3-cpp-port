@@ -1,3 +1,5 @@
+#include "world/item/crafting/ArmorDyeRecipe.h"
+#include "world/item/crafting/FireworksRecipe.h"
 #include "world/item/crafting/Recipes.h"
 #include "world/level/tile/AnvilTile.h"
 #include "world/level/tile/EnchantmentTableTile.h"
@@ -15,6 +17,12 @@
 #include "world/level/tile/WorkbenchTile.h"
 #include "world/level/tile/FurnaceTile.h"
 #include "world/level/tile/SlabTile.h"
+#include "world/level/tile/WallTile.h"
+#include "world/level/tile/EnderChestTile.h"
+#include "world/level/tile/BeaconTile.h"
+#include "world/level/tile/GlassTile.h"
+#include "world/level/tile/RedstoneLampTile.h"
+#include "world/level/tile/ButtonTile.h"
 #include "world/level/tile/StoneTile.h"
 #include "world/level/tile/TNTTile.h"
 #include "world/level/tile/SandTile.h"
@@ -204,14 +212,15 @@ Recipes::Recipes()
 
 
 	{
-		Tile *blocks[4] = {&Tile::goldBlock, &Tile::ironBlock, &Tile::diamondBlock, &Tile::lapisBlock};
-		const ItemInstance stacks[4] = {
+		Tile *blocks[5] = {&Tile::goldBlock, &Tile::ironBlock, &Tile::diamondBlock, &Tile::emeraldBlock, &Tile::lapisBlock};
+		const ItemInstance stacks[5] = {
 			ItemInstance(Items::ingotGold->getShiftedIndex(), 9, 0),
 			ItemInstance(Items::ingotIron->getShiftedIndex(), 9, 0),
 			ItemInstance(Items::diamond->getShiftedIndex(), 9, 0),
+			ItemInstance(Items::emerald->getShiftedIndex(), 9, 0),
 			ItemInstance(Items::dyePowder->getShiftedIndex(), 9, 4)
 		};
-		for (int_t i = 0; i < 4; ++i)
+		for (int_t i = 0; i < 5; ++i)
 		{
 			addShapedRecipe(ItemInstance(blocks[i]->id, 1, 0), {"###", "###", "###"}, {{'#', stacks[i]}});
 			addShapedRecipe(stacks[i], {"#"}, {{'#', ItemInstance(blocks[i]->id, 1, -1)}});
@@ -380,6 +389,29 @@ Recipes::Recipes()
 	addShapedRecipe(ItemInstance(Tile::stairsStoneBrick.id, 4, 0), {"#  ", "## ", "###"}, {{'#', ItemInstance(Tile::stoneBrick.id, 1, -1)}});
 	// 1.0
 	addShapedRecipe(ItemInstance(Tile::netherFence.id, 6, 0), {"###", "###"}, {{'#', ItemInstance(Tile::netherBrick.id, 1, -1)}});
+	// 1.2-1.4.7
+	addShapedRecipe(ItemInstance(Tile::cobbleWall.id, 6, 0), {"###", "###"}, {{'#', ItemInstance(Tile::cobblestone.id, 1, -1)}});
+	addShapedRecipe(ItemInstance(Tile::cobbleWall.id, 6, 1), {"###", "###"}, {{'#', ItemInstance(Tile::mossyCobblestone.id, 1, -1)}});
+	addShapedRecipe(ItemInstance(Tile::redstoneLamp.id, 1, 0), {" R ", "RGR", " R "}, {
+		{'R', ItemInstance(Items::redstone->getShiftedIndex(), 1, 0)},
+		{'G', ItemInstance(Tile::glowstone.id, 1, -1)}
+	});
+	addShapedRecipe(ItemInstance(Tile::beacon.id, 1, 0), {"GGG", "GSG", "OOO"}, {
+		{'G', ItemInstance(Tile::glass.id, 1, -1)},
+		{'S', ItemInstance(Items::netherStar->getShiftedIndex(), 1, 0)},
+		{'O', ItemInstance(Tile::obsidian.id, 1, -1)}
+	});
+	addShapedRecipe(ItemInstance(Tile::enderChest.id, 1, 0), {"###", "#E#", "###"}, {
+		{'#', ItemInstance(Tile::obsidian.id, 1, -1)},
+		{'E', ItemInstance(Items::eyeOfEnder->getShiftedIndex(), 1, 0)}
+	});
+	addShapedRecipe(ItemInstance(Items::flowerPot->getShiftedIndex(), 1, 0), {"# #", " # "}, {{'#', ItemInstance(Items::brick->getShiftedIndex(), 1, 0)}});
+	addShapedRecipe(ItemInstance(Items::goldenCarrot->getShiftedIndex(), 1, 0), {"###", "#X#", "###"}, {
+		{'#', ItemInstance(Items::goldNugget->getShiftedIndex(), 1, 0)},
+		{'X', ItemInstance(Items::carrot->getShiftedIndex(), 1, 0)}
+	});
+	addShapelessRecipe(ItemInstance(Items::pumpkinPie->getShiftedIndex(), 1, 0), {
+		ItemInstance(Tile::pumpkin.id, 1, -1), ItemInstance(Items::sugar->getShiftedIndex(), 1, 0), ItemInstance(Items::egg->getShiftedIndex(), 1, 0)});
 	addShapedRecipe(ItemInstance(Tile::stairsNetherBrick.id, 4, 0), {"#  ", "## ", "###"}, {{'#', ItemInstance(Tile::netherBrick.id, 1, -1)}});
 	addShapedRecipe(ItemInstance(Items::ingotGold->getShiftedIndex(), 1, 0), {"###", "###", "###"}, {{'#', ItemInstance(Items::goldNugget->getShiftedIndex(), 1, 0)}});
 	addShapedRecipe(ItemInstance(Items::goldNugget->getShiftedIndex(), 9, 0), {"#"}, {{'#', ItemInstance(Items::ingotGold->getShiftedIndex(), 1, 0)}});
@@ -438,13 +470,15 @@ Recipes::Recipes()
 		{'X', ItemInstance(Items::gunpowder->getShiftedIndex(), 1, 0)},
 		{'#', ItemInstance(Tile::sand.id, 1, -1)}
 	});
-	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 3, 3), {"###"}, {{'#', ItemInstance(Tile::cobblestone.id, 1, -1)}});
-	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 3, 0), {"###"}, {{'#', ItemInstance(Tile::rock.id, 1, -1)}});
-	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 3, 1), {"###"}, {{'#', ItemInstance(Tile::sandstone.id, 1, -1)}});
-	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 3, 2), {"###"}, {{'#', ItemInstance(Tile::wood.id, 1, -1)}});
-	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 3, 4), {"###"}, {{'#', ItemInstance(Tile::brick.id, 1, -1)}});
-	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 3, 5), {"###"}, {{'#', ItemInstance(Tile::stoneBrick.id, 1, -1)}});
+	// 1.5.2 slabs: six from three, wood has its own slabs
+	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 6, 3), {"###"}, {{'#', ItemInstance(Tile::cobblestone.id, 1, -1)}});
+	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 6, 0), {"###"}, {{'#', ItemInstance(Tile::rock.id, 1, -1)}});
+	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 6, 1), {"###"}, {{'#', ItemInstance(Tile::sandstone.id, 1, -1)}});
+	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 6, 4), {"###"}, {{'#', ItemInstance(Tile::brick.id, 1, -1)}});
+	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 6, 5), {"###"}, {{'#', ItemInstance(Tile::stoneBrick.id, 1, -1)}});
 	addShapedRecipe(ItemInstance(Tile::slabSingle.id, 6, 6), {"###"}, {{'#', ItemInstance(Tile::netherBrick.id, 1, -1)}});
+	for (int_t type = 0; type < 4; ++type)
+		addShapedRecipe(ItemInstance(Tile::woodSlab.id, 6, type), {"###"}, {{'#', ItemInstance(Tile::wood.id, 1, type)}});
 	// 1.5.2 sandstone variants
 	addShapedRecipe(ItemInstance(Tile::sandstone.id, 1, 1), {"#", "#"}, {{'#', ItemInstance(Tile::slabSingle.id, 1, 1)}});
 	addShapedRecipe(ItemInstance(Tile::sandstone.id, 4, 2), {"##", "##"}, {{'#', ItemInstance(Tile::sandstone.id, 1, 0)}});
@@ -530,8 +564,14 @@ Recipes::Recipes()
 	addShapedRecipe(ItemInstance(Items::bread->getShiftedIndex(), 1, 0), {"###"}, {
 		{'#', ItemInstance(Items::wheat->getShiftedIndex(), 1, 0)}
 	});
-	addShapedRecipe(ItemInstance(Tile::stairsWood.id, 4, 0), {"#  ", "## ", "###"}, {
-		{'#', ItemInstance(Tile::wood.id, 1, -1)}
+	addShapedRecipe(ItemInstance(Tile::stairsWood.id, 4, 0), {"#  ", "## ", "###"}, {{'#', ItemInstance(Tile::wood.id, 1, 0)}});
+	addShapedRecipe(ItemInstance(Tile::stairsBirch.id, 4, 0), {"#  ", "## ", "###"}, {{'#', ItemInstance(Tile::wood.id, 1, 2)}});
+	addShapedRecipe(ItemInstance(Tile::stairsSpruce.id, 4, 0), {"#  ", "## ", "###"}, {{'#', ItemInstance(Tile::wood.id, 1, 1)}});
+	addShapedRecipe(ItemInstance(Tile::stairsJungle.id, 4, 0), {"#  ", "## ", "###"}, {{'#', ItemInstance(Tile::wood.id, 1, 3)}});
+	addShapedRecipe(ItemInstance(Tile::stairsSandstone.id, 4, 0), {"#  ", "## ", "###"}, {{'#', ItemInstance(Tile::sandstone.id, 1, -1)}});
+	addShapedRecipe(ItemInstance(Items::carrotOnAStick->getShiftedIndex(), 1, 0), {"# ", " X"}, {
+		{'#', ItemInstance(Items::fishingRod->getShiftedIndex(), 1, 0)},
+		{'X', ItemInstance(Items::carrot->getShiftedIndex(), 1, 0)}
 	});
 	addShapedRecipe(ItemInstance(Items::fishingRod->getShiftedIndex(), 1, 0), {"  #", " #X", "# X"}, {
 		{'#', stick},
@@ -544,7 +584,15 @@ Recipes::Recipes()
 		{'#', stick},
 		{'X', ItemInstance(Tile::wool.id, 1, -1)}
 	});
+	addShapedRecipe(ItemInstance(Items::itemFrame->getShiftedIndex(), 1, 0), {"###", "#X#", "###"}, {
+		{'#', stick},
+		{'X', ItemInstance(Items::leather->getShiftedIndex(), 1, 0)}
+	});
 	addShapedRecipe(ItemInstance(Items::appleGold->getShiftedIndex(), 1, 0), {"###", "#X#", "###"}, {
+		{'#', ItemInstance(Items::goldNugget->getShiftedIndex(), 1, 0)},
+		{'X', ItemInstance(Items::apple->getShiftedIndex(), 1, 0)}
+	});
+	addShapedRecipe(ItemInstance(Items::appleGold->getShiftedIndex(), 1, 1), {"###", "#X#", "###"}, {
 		{'#', ItemInstance(Tile::goldBlock.id, 1, -1)},
 		{'X', ItemInstance(Items::apple->getShiftedIndex(), 1, 0)}
 	});
@@ -573,9 +621,8 @@ Recipes::Recipes()
 		{'#', ItemInstance(Items::paper->getShiftedIndex(), 1, 0)},
 		{'X', ItemInstance(Items::compass->getShiftedIndex(), 1, 0)}
 	});
-	addShapedRecipe(ItemInstance(Tile::buttonStone.id, 1, 0), {"#", "#"}, {
-		{'#', ItemInstance(Tile::rock.id, 1, -1)}
-	});
+	addShapedRecipe(ItemInstance(Tile::buttonStone.id, 1, 0), {"#"}, {{'#', ItemInstance(Tile::rock.id, 1, -1)}});
+	addShapedRecipe(ItemInstance(Tile::buttonWood.id, 1, 0), {"#"}, {{'#', ItemInstance(Tile::wood.id, 1, -1)}});
 	addShapedRecipe(ItemInstance(Tile::pressurePlateStone.id, 1, 0), {"##"}, {
 		{'#', ItemInstance(Tile::rock.id, 1, -1)}
 	});
@@ -614,6 +661,10 @@ Recipes::Recipes()
 
 ItemInstance Recipes::getItemFor(const CraftingContainer &container) const
 {
+	// 1.5.2 FireworksRecipe builds its result from the tags of the ingredients
+	ItemInstance special;
+	if (ArmorDyeRecipe::matches(container, special) || FireworksRecipe::matches(container, special))
+		return special;
 	for (const Recipe &recipe : recipes)
 	{
 		if (recipe.shapeless ? matchesShapeless(recipe, container) : matchesShaped(recipe, container))

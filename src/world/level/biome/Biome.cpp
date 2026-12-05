@@ -24,6 +24,7 @@
 #include "world/level/levelgen/feature/EndPillarFeature.h"
 #include "world/entity/item/EnderCrystal.h"
 #include "world/level/tile/PaneTile.h"
+#include "world/level/tile/StoneTile.h"
 #include <algorithm>
 #include <cmath>
 #include "world/level/FoliageColor.h"
@@ -37,6 +38,13 @@
 #include "world/level/levelgen/feature/Taiga1Feature.h"
 #include "world/level/levelgen/feature/Taiga2Feature.h"
 #include "world/level/levelgen/feature/TreeFeature.h"
+#include "world/level/levelgen/feature/JungleFeatures.h"
+#include "world/level/levelgen/feature/OreFeature.h"
+#include "world/level/levelgen/feature/TallGrassFeature.h"
+#include "world/entity/EntityIO.h"
+#include "world/entity/monster/LavaSlime.h"
+#include "world/level/tile/InfestedTile.h"
+#include "world/level/tile/TallGrassTile.h"
 #include "world/level/tile/Tile.h"
 #include "world/level/tile/GrassTile.h"
 #include "world/level/tile/DirtTile.h"
@@ -61,6 +69,13 @@ Biome *Biome::icePlains = nullptr;
 Biome *Biome::iceMountains = nullptr;
 Biome *Biome::mushroomIsland = nullptr;
 Biome *Biome::mushroomIslandShore = nullptr;
+Biome *Biome::beach = nullptr;
+Biome *Biome::desertHills = nullptr;
+Biome *Biome::forestHills = nullptr;
+Biome *Biome::taigaHills = nullptr;
+Biome *Biome::extremeHillsEdge = nullptr;
+Biome *Biome::jungle = nullptr;
+Biome *Biome::jungleHills = nullptr;
 
 namespace
 {
@@ -69,6 +84,17 @@ namespace
 	{
 		BiomeSpawnEntry entry;
 		entry.create = [](Level &level) -> std::shared_ptr<Mob> { return std::make_shared<T>(level); };
+		entry.weight = weight;
+		entry.minCount = minCount;
+		entry.maxCount = maxCount;
+		return entry;
+	}
+
+	// мобы, которых может ещё не быть в порту: создаём по имени из реестра, иначе пропуск
+	BiomeSpawnEntry spawnByName(const jstring &name, int_t weight, int_t minCount, int_t maxCount)
+	{
+		BiomeSpawnEntry entry;
+		entry.create = [name](Level &level) -> std::shared_ptr<Mob> { return std::dynamic_pointer_cast<Mob>(EntityIO::newEntity(name, level)); };
 		entry.weight = weight;
 		entry.minCount = minCount;
 		entry.maxCount = maxCount;
@@ -134,12 +160,112 @@ namespace
 			decorator->reedsCount = 50;
 			decorator->cactusCount = 10;
 		}
+
+		void decorate(Level &level, Random &random, int_t x, int_t z) override
+		{
+			Biome::decorate(level, random, x, z);
+			if (random.nextInt(1000) == 0)
+			{
+				int_t wx = x + random.nextInt(16) + 8;
+				int_t wz = z + random.nextInt(16) + 8;
+				DesertWellFeature().place(level, random, wx, level.getHeightmap(wx, wz) + 1, wz);
+			}
+		}
+	};
+
+	class BeachBiome : public Biome
+	{
+	public:
+		explicit BeachBiome(int_t id) : Biome(id)
+		{
+			friendlies.clear();
+			topMaterial = static_cast<ubyte_t>(Tile::sand.id);
+			material = static_cast<ubyte_t>(Tile::sand.id);
+			decorator->treeCount = -999;
+			decorator->deadBushCount = 0;
+			decorator->reedsCount = 0;
+			decorator->cactusCount = 0;
+		}
 	};
 
 	class ExtremeHillsBiome : public Biome
 	{
+		OreFeature silverfishFeature;
+
 	public:
-		explicit ExtremeHillsBiome(int_t id) : Biome(id) {}
+		explicit ExtremeHillsBiome(int_t id) : Biome(id), silverfishFeature(Tile::monsterEgg.id, 8) {}
+
+		void decorate(Level &level, Random &random, int_t x, int_t z) override
+		{
+			Biome::decorate(level, random, x, z);
+			const int_t EMERALD_ORE = 129;
+			int_t count = 3 + random.nextInt(6);
+			for (int_t i = 0; i < count; i++)
+			{
+				int_t xx = x + random.nextInt(16);
+				int_t yy = random.nextInt(28) + 4;
+				int_t zz = z + random.nextInt(16);
+				// изумрудная руда в горах
+				if (level.getTile(xx, yy, zz) == Tile::rock.id)
+					level.setTileAndDataNoUpdate(xx, yy, zz, EMERALD_ORE, 0);
+			}
+			for (int_t i = 0; i < 7; i++)
+			{
+				int_t xx = x + random.nextInt(16);
+				int_t yy = random.nextInt(64);
+				int_t zz = z + random.nextInt(16);
+				silverfishFeature.place(level, random, xx, yy, zz);
+			}
+		}
+	};
+
+	class JungleBiome : public Biome
+	{
+		TallGrassFeature fern;
+		GroundBushFeature bush;
+
+	public:
+		explicit JungleBiome(int_t id) : Biome(id), fern(Tile::tallGrass.id, 2), bush(3, 0)
+		{
+			decorator->treeCount = 50;
+			decorator->grassCount = 25;
+			decorator->flowerCount = 4;
+			enemies.push_back(spawnByName(u"Ozelot", 2, 1, 1));
+			friendlies.push_back(spawn<Chicken>(10, 4, 4));
+		}
+
+		Feature &getTreeFeature(Random &random) override
+		{
+			if (random.nextInt(10) == 0)
+				return *fancyTree;
+			if (random.nextInt(2) == 0)
+				return bush;
+			if (random.nextInt(3) == 0)
+				jungleTree = std::make_unique<MegaTreeFeature>(false, 10 + random.nextInt(20), 3, 3);
+			else
+				jungleTree = std::make_unique<TreeFeature>(false, 4 + random.nextInt(7), 3, 3, true);
+			return *jungleTree;
+		}
+
+		Feature &getGrassFeature(Random &random) override
+		{
+			return random.nextInt(4) == 0 ? static_cast<Feature &>(fern) : *grassFeature;
+		}
+
+		void decorate(Level &level, Random &random, int_t x, int_t z) override
+		{
+			Biome::decorate(level, random, x, z);
+			VinesFeature vines;
+			for (int_t i = 0; i < 50; i++)
+			{
+				int_t xx = x + random.nextInt(16) + 8;
+				int_t zz = z + random.nextInt(16) + 8;
+				vines.place(level, random, xx, 64, zz);
+			}
+		}
+
+	private:
+		std::unique_ptr<Feature> jungleTree;
 	};
 
 	class ForestBiome : public Biome
@@ -194,7 +320,8 @@ namespace
 			decorator->reedsCount = 10;
 			decorator->clayCount = 1;
 			decorator->waterlilyCount = 4;
-			waterColor = 14745456;
+			waterColor = 14745518;
+			enemies.push_back(spawn<Slime>(1, 1, 1));
 		}
 
 		Feature &getTreeFeature(Random &random) override
@@ -234,6 +361,7 @@ namespace
 			waterFriendlies.clear();
 			enemies.push_back(spawn<Ghast>(50, 4, 4));
 			enemies.push_back(spawn<PigZombie>(100, 4, 4));
+			enemies.push_back(spawn<LavaSlime>(1, 4, 4));
 		}
 	};
 
@@ -390,6 +518,7 @@ Biome::Biome(int_t id) : id(id)
 	fancyTree = std::make_unique<BigTreeFeature>();
 	birchTree = std::make_unique<ForestFeature>();
 	swampTree = std::make_unique<SwampTreeFeature>();
+	grassFeature = std::make_unique<TallGrassFeature>(Tile::tallGrass.id, 1);
 	biomes[id] = this;
 	decorator = std::make_unique<BiomeDecorator>(*this);
 
@@ -415,19 +544,26 @@ void Biome::init()
 	ocean = &(new OceanBiome(0))->setColor(112).setName(u"Ocean").setDepthAndScale(-1.0f, 0.4f);
 	plains = &(new PlainsBiome(1))->setColor(9286496).setName(u"Plains").setTemperatureAndDownfall(0.8f, 0.4f);
 	desert = &(new DesertBiome(2))->setColor(16421912).setName(u"Desert").setNoRain().setTemperatureAndDownfall(2.0f, 0.0f).setDepthAndScale(0.1f, 0.2f);
-	extremeHills = &(new ExtremeHillsBiome(3))->setColor(6316128).setName(u"Extreme Hills").setDepthAndScale(0.2f, 1.8f).setTemperatureAndDownfall(0.2f, 0.3f);
+	extremeHills = &(new ExtremeHillsBiome(3))->setColor(6316128).setName(u"Extreme Hills").setDepthAndScale(0.3f, 1.5f).setTemperatureAndDownfall(0.2f, 0.3f);
 	forest = &(new ForestBiome(4))->setColor(353825).setName(u"Forest").setLeafColor(5159473).setTemperatureAndDownfall(0.7f, 0.8f);
-	taiga = &(new TaigaBiome(5))->setColor(747097).setName(u"Taiga").setLeafColor(5159473).setTemperatureAndDownfall(0.3f, 0.8f).setDepthAndScale(0.1f, 0.4f);
+	taiga = &(new TaigaBiome(5))->setColor(747097).setName(u"Taiga").setLeafColor(5159473).setSnowCovered().setTemperatureAndDownfall(0.05f, 0.8f).setDepthAndScale(0.1f, 0.4f);
 	swampland = &(new SwampBiome(6))->setColor(522674).setName(u"Swampland").setLeafColor(9154376).setDepthAndScale(-0.2f, 0.1f).setTemperatureAndDownfall(0.8f, 0.9f);
 	river = &(new RiverBiome(7))->setColor(255).setName(u"River").setDepthAndScale(-0.5f, 0.0f);
 	hell = &(new HellBiome(8))->setColor(16711680).setName(u"Hell").setNoRain().setTemperatureAndDownfall(2.0f, 0.0f);
 	sky = &(new SkyBiome(9))->setColor(8421631).setName(u"Sky").setNoRain();
-	frozenOcean = &(new OceanBiome(10))->setColor(9474208).setName(u"FrozenOcean").setDepthAndScale(-1.0f, 0.5f).setTemperatureAndDownfall(0.0f, 0.5f);
-	frozenRiver = &(new RiverBiome(11))->setColor(10526975).setName(u"FrozenRiver").setDepthAndScale(-0.5f, 0.0f).setTemperatureAndDownfall(0.0f, 0.5f);
-	icePlains = &(new IceBiome(12))->setColor(16777215).setName(u"Ice Plains").setTemperatureAndDownfall(0.0f, 0.5f);
-	iceMountains = &(new IceBiome(13))->setColor(10526880).setName(u"Ice Mountains").setDepthAndScale(0.2f, 1.8f).setTemperatureAndDownfall(0.0f, 0.5f);
+	frozenOcean = &(new OceanBiome(10))->setColor(9474208).setName(u"FrozenOcean").setSnowCovered().setDepthAndScale(-1.0f, 0.5f).setTemperatureAndDownfall(0.0f, 0.5f);
+	frozenRiver = &(new RiverBiome(11))->setColor(10526975).setName(u"FrozenRiver").setSnowCovered().setDepthAndScale(-0.5f, 0.0f).setTemperatureAndDownfall(0.0f, 0.5f);
+	icePlains = &(new IceBiome(12))->setColor(16777215).setName(u"Ice Plains").setSnowCovered().setTemperatureAndDownfall(0.0f, 0.5f);
+	iceMountains = &(new IceBiome(13))->setColor(10526880).setName(u"Ice Mountains").setSnowCovered().setDepthAndScale(0.3f, 1.3f).setTemperatureAndDownfall(0.0f, 0.5f);
 	mushroomIsland = &(new MushroomBiome(14))->setColor(16711935).setName(u"MushroomIsland").setTemperatureAndDownfall(0.9f, 1.0f).setDepthAndScale(0.2f, 1.0f);
 	mushroomIslandShore = &(new MushroomBiome(15))->setColor(10486015).setName(u"MushroomIslandShore").setTemperatureAndDownfall(0.9f, 1.0f).setDepthAndScale(-1.0f, 0.1f);
+	beach = &(new BeachBiome(16))->setColor(16440917).setName(u"Beach").setTemperatureAndDownfall(0.8f, 0.4f).setDepthAndScale(0.0f, 0.1f);
+	desertHills = &(new DesertBiome(17))->setColor(13786898).setName(u"DesertHills").setNoRain().setTemperatureAndDownfall(2.0f, 0.0f).setDepthAndScale(0.3f, 0.8f);
+	forestHills = &(new ForestBiome(18))->setColor(2250012).setName(u"ForestHills").setLeafColor(5159473).setTemperatureAndDownfall(0.7f, 0.8f).setDepthAndScale(0.3f, 0.7f);
+	taigaHills = &(new TaigaBiome(19))->setColor(1456435).setName(u"TaigaHills").setSnowCovered().setLeafColor(5159473).setTemperatureAndDownfall(0.05f, 0.8f).setDepthAndScale(0.3f, 0.8f);
+	extremeHillsEdge = &(new ExtremeHillsBiome(20))->setColor(7501978).setName(u"Extreme Hills Edge").setDepthAndScale(0.2f, 0.8f).setTemperatureAndDownfall(0.2f, 0.3f);
+	jungle = &(new JungleBiome(21))->setColor(5470985).setName(u"Jungle").setLeafColor(5470985).setTemperatureAndDownfall(1.2f, 0.9f).setDepthAndScale(0.2f, 0.4f);
+	jungleHills = &(new JungleBiome(22))->setColor(2900485).setName(u"JungleHills").setLeafColor(5470985).setTemperatureAndDownfall(1.2f, 0.9f).setDepthAndScale(1.8f, 0.5f);
 }
 
 Biome &Biome::setTemperatureAndDownfall(float temperature, float downfall)
@@ -449,6 +585,12 @@ Biome &Biome::setDepthAndScale(float depth, float scale)
 Feature &Biome::getTreeFeature(Random &random)
 {
 	return random.nextInt(10) == 0 ? *fancyTree : *normalTree;
+}
+
+Feature &Biome::getGrassFeature(Random &random)
+{
+	(void)random;
+	return *grassFeature;
 }
 
 int_t Biome::getSkyColor(float temperature)

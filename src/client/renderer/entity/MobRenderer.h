@@ -32,8 +32,10 @@ protected:
 	virtual void prepareModel(Mob &mob, float time, float speed, float a);
 
 	virtual bool prepareArmor(Mob &mob, int_t layer, float a);
-	
-	
+	// 1.5.2 MobRenderer.bindTexture(mob, layer): above 0 draws the layer,
+	// (flags & 240) == 16 adds a second pass after renderArmorPiece, (flags & 15) == 15 adds the glint
+	virtual int_t prepareArmorFlags(Mob &mob, int_t layer, float a) { return prepareArmor(mob, layer, a) ? 1 : -1; }
+	virtual void renderArmorPiece(Mob &mob, int_t layer, float a) { (void)mob; (void)layer; (void)a; }
 	virtual bool prepareArmorOverlay(Mob &mob, int_t layer, float a);
 	virtual float getFlipDegrees(Mob &mob);
 	virtual int_t getOverlayColor(Mob &mob, float br, float b);

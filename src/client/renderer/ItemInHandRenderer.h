@@ -14,6 +14,7 @@ class Textures;
 namespace HeldItemRenderer
 {
 	void render(Textures &textures, TileRenderer &tileRenderer, ItemInstance &item, float brightness);
+	void drawExtruded(float u0, float u1, float v0, float v1, float depth);
 }
 class ItemInHandRenderer
 {

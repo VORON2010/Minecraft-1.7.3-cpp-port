@@ -23,4 +23,5 @@ public:
 	std::shared_ptr<Tag> get(int_t i) const;
 
 	int_t size() const;
+	void remove(int_t i) { if (i >= 0 && i < static_cast<int_t>(list.size())) list.erase(list.begin() + i); }
 };

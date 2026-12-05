@@ -10,16 +10,14 @@
 BiomeSource::BiomeSource()
 {
 	Biome::init();
-	playerSpawnBiomes = {Biome::forest, Biome::swampland, Biome::taiga};
+	playerSpawnBiomes = {Biome::forest, Biome::plains, Biome::taiga, Biome::taigaHills, Biome::forestHills, Biome::jungle, Biome::jungleHills};
 }
 
 BiomeSource::BiomeSource(Level &level) : BiomeSource()
 {
-	std::vector<std::shared_ptr<Layer>> layers = Layer::getDefaultLayers(level.seed);
+	std::vector<std::shared_ptr<Layer>> layers = Layer::getDefaultLayers(level.seed, level.generatorName);
 	layer = layers[0];
 	zoomedLayer = layers[1];
-	temperatureLayer = layers[2];
-	downfallLayer = layers[3];
 }
 
 BiomeSource::CacheEntry &BiomeSource::getCacheEntry(int_t x, int_t z)
@@ -33,11 +31,14 @@ BiomeSource::CacheEntry &BiomeSource::getCacheEntry(int_t x, int_t z)
 		auto entry = std::make_unique<CacheEntry>();
 		entry->chunkX = x;
 		entry->chunkZ = z;
-		getTemperatureBlock(entry->temperatures.data(), x << 4, z << 4, 16, 16);
-		getDownfallBlock(entry->downfalls.data(), x << 4, z << 4, 16, 16);
 		std::vector<Biome *> biomes;
 		getBiomeBlock(biomes, x << 4, z << 4, 16, 16, false);
 		std::copy(biomes.begin(), biomes.begin() + 256, entry->biomes.begin());
+		for (int_t i = 0; i < 256; ++i)
+		{
+			entry->temperatures[i] = std::min(1.0f, static_cast<float>(biomes[i]->getTemperatureInt()) / 65536.0f);
+			entry->downfalls[i] = std::min(1.0f, static_cast<float>(biomes[i]->getDownfallInt()) / 65536.0f);
+		}
 		it = cache.emplace(key, std::move(entry)).first;
 	}
 	it->second->lastUse = System::currentTimeMillis();
@@ -61,16 +62,16 @@ float BiomeSource::getTemperature(int_t x, int_t y, int_t z)
 
 void BiomeSource::getDownfallBlock(float *out, int_t x, int_t z, int_t w, int_t h)
 {
-	std::vector<int_t> values = downfallLayer->getArea(x, z, w, h);
+	std::vector<int_t> values = zoomedLayer->getArea(x, z, w, h);
 	for (int_t i = 0; i < w * h; ++i)
-		out[i] = std::min(1.0f, static_cast<float>(values[i]) / 65536.0f);
+		out[i] = std::min(1.0f, static_cast<float>(Biome::biomes[values[i]]->getDownfallInt()) / 65536.0f);
 }
 
 void BiomeSource::getTemperatureBlock(float *out, int_t x, int_t z, int_t w, int_t h)
 {
-	std::vector<int_t> values = temperatureLayer->getArea(x, z, w, h);
+	std::vector<int_t> values = zoomedLayer->getArea(x, z, w, h);
 	for (int_t i = 0; i < w * h; ++i)
-		out[i] = std::min(1.0f, static_cast<float>(values[i]) / 65536.0f);
+		out[i] = std::min(1.0f, static_cast<float>(Biome::biomes[values[i]]->getTemperatureInt()) / 65536.0f);
 }
 
 void BiomeSource::getRawBiomeBlock(std::vector<Biome *> &out, int_t x, int_t z, int_t w, int_t h)

@@ -37,6 +37,7 @@ public:
 			bool isProgress;
 			bool isBoolean;
 			const char16_t *captionId;
+			int_t id;
 		};
 
 		friend class Options;
@@ -56,10 +57,36 @@ public:
 		static Element DIFFICULTY;
 		static Element GRAPHICS;
 		static Element RAY_TRACING;
+		// 1.5.2 GameOptions.Option
+		static Element FOV;
+		static Element GAMMA;
+		static Element RENDER_CLOUDS;
+		static Element PARTICLES;
+		static Element CHAT_VISIBILITY;
+		static Element CHAT_COLOR;
+		static Element CHAT_LINKS;
+		static Element CHAT_OPACITY;
+		static Element CHAT_LINKS_PROMPT;
+		static Element USE_SERVER_TEXTURES;
+		static Element SNOOPER_ENABLED;
+		static Element USE_FULLSCREEN;
+		static Element ENABLE_VSYNC;
+		static Element SHOW_CAPE;
+		static Element TOUCHSCREEN;
+		static Element CHAT_SCALE;
+		static Element CHAT_WIDTH;
+		static Element CHAT_HEIGHT_FOCUSED;
+		static Element CHAT_HEIGHT_UNFOCUSED;
 
-		static constexpr Element *values[14] = {
-			&MUSIC, &SOUND, &INVERT_MOUSE, &SENSITIVITY, &RENDER_DISTANCE, &VIEW_BOBBING, &ANAGLYPH, &LIMIT_FRAMERATE, &GUI_SCALE, &AMBIENT_OCCLUSION, &ADVANCED_OPENGL, &DIFFICULTY, &GRAPHICS, &RAY_TRACING
+		static constexpr Element *values[33] = {
+			&MUSIC, &SOUND, &INVERT_MOUSE, &SENSITIVITY, &FOV, &GAMMA, &RENDER_DISTANCE, &VIEW_BOBBING, &ANAGLYPH, &ADVANCED_OPENGL,
+			&LIMIT_FRAMERATE, &DIFFICULTY, &GRAPHICS, &AMBIENT_OCCLUSION, &GUI_SCALE, &RENDER_CLOUDS, &PARTICLES,
+			&CHAT_VISIBILITY, &CHAT_COLOR, &CHAT_LINKS, &CHAT_OPACITY, &CHAT_LINKS_PROMPT, &USE_SERVER_TEXTURES, &SNOOPER_ENABLED,
+			&USE_FULLSCREEN, &ENABLE_VSYNC, &SHOW_CAPE, &TOUCHSCREEN, &CHAT_SCALE, &CHAT_WIDTH, &CHAT_HEIGHT_FOCUSED, &CHAT_HEIGHT_UNFOCUSED,
+			&RAY_TRACING
 		};
+
+		static Element *byId(int_t id);
 	};
 
 private:
@@ -67,6 +94,9 @@ private:
 	static const char16_t *LIMIT_FRAMERATE_NAMES[3];
 	static const char16_t *GUI_SCALE_NAMES[4];
 	static const char16_t *DIFFICULTY_NAMES[4];
+	static const char16_t *CHAT_VISIBILITY_NAMES[3];
+	static const char16_t *PARTICLE_NAMES[3];
+	static const char16_t *AMBIENT_OCCLUSION_NAMES[3];
 
 public:
 	float music = 1.0f;
@@ -91,10 +121,41 @@ public:
 	bool anaglyph3d = false;
 	int_t limitFramerate = 1;
 	int_t guiScale = 0;
-	bool ambientOcclusion = true;
+	int_t ambientOcclusion = 2;  // 1.5.2: off, minimum, maximum
 	bool advancedOpengl = false;
 	bool fancyGraphics = true;
 	bool rayTracing = true;
+
+	// 1.5.2
+	float fov = 0.0f;
+	float gamma = 0.0f;
+	bool renderClouds = true;
+	int_t particles = 0;
+	int_t chatVisibility = 0;
+	bool chatColors = true;
+	bool chatLinks = true;
+	bool chatLinksPrompt = true;
+	float chatOpacity = 1.0f;
+	bool serverTextures = true;
+	bool snooperEnabled = true;
+	bool fullscreen = false;
+	bool vsync = true;
+	bool hideServerAddress = false;
+	bool pauseOnUnfocus = true;
+	bool showCape = true;
+	bool touchscreen = false;
+	int_t overrideWidth = 0;
+	int_t overrideHeight = 0;
+	bool itemInHandTooltips = true;
+	float chatScale = 1.0f;
+	float chatWidth = 1.0f;
+	float unfocusedChatHeight = 0.44366196f;
+	float focusedChatHeight = 1.0f;
+	jstring language = u"en_US";
+
+	bool shouldRenderClouds() const { return renderClouds && renderChunks >= 8; }
+	static int_t chatWidthPx(float value);
+	static int_t chatHeightPx(float value);
 
 	jstring skin = u"Default";
 
@@ -135,6 +196,9 @@ public:
 
 	Options(Minecraft &minecraft);
 	void open(File *optionsFile);
+	void openFile(const File &file);  // tests: options.txt somewhere else
+	void applyLanguage();
+	void applyVsync();
 	void setUsername(const jstring &username);
 
 	jstring getKeyDescription(int_t i);
@@ -148,6 +212,7 @@ public:
 	bool getBooleanValue(Option::Element &option);
 
 	jstring getMessage(Option::Element &option);
+	static jstring getKeyName(int_t key);
 
 	void load();
 

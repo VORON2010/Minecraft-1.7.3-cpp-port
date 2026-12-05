@@ -59,6 +59,8 @@ const std::pair<jstring, int_t> EXPECTED_COLUMNS[] =
 	{ u"/custom_portal.png", 1 }
 };
 
+int_t terrainTextureId = -1;
+
 struct ParsedHttpUrl
 {
 	std::string host;
@@ -590,6 +592,8 @@ int_t Textures::loadTexture(const jstring &resourceName)
 	}
 	else
 	{
+		if (resourceName == u"/terrain.png")
+			terrainTextureId = i;
 		BufferedImage img = getResourceImage(resourceName);
 		loadTexture(img, i);
 	}
@@ -689,6 +693,11 @@ void Textures::loadTexture(BufferedImage &img, int_t id)
 	}
 
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, newPixels.get());
+	if (id == terrainTextureId)
+	{
+		TerrainAtlas::setTexture(static_cast<GLuint>(id), w, h);
+		glBindTexture(GL_TEXTURE_2D, id);
+	}
 
 	if (MIPMAP)
 	{
@@ -955,6 +964,45 @@ void Textures::tick()
 	}
 
 	glBindTexture(GL_TEXTURE_2D, loadTexture(u"/terrain.png"));
+}
+
+static void uploadFX(Textures &textures, TextureFX &fx)
+{
+	glBindTexture(GL_TEXTURE_2D, textures.loadTexture(fx.tileImage == 0 ? u"/terrain.png" : u"/gui/items.png"));
+	for (int_t tx = 0; tx < fx.tileSize; ++tx)
+		for (int_t ty = 0; ty < fx.tileSize; ++ty)
+			glTexSubImage2D(GL_TEXTURE_2D, 0,
+				(fx.iconIndex % 16) * TileSize::size + tx * TileSize::size,
+				(fx.iconIndex / 16) * TileSize::size + ty * TileSize::size,
+				TileSize::size, TileSize::size, GL_RGBA, GL_UNSIGNED_BYTE, fx.imageData.data());
+}
+
+void Textures::setFrameCompass(double x, double z, double yaw)
+{
+	for (auto &fx : textureList)
+		if (auto *compass = dynamic_cast<TextureCompassFX *>(fx.get()))
+		{
+			double angle = compass->rotation;
+			double angleDelta = compass->rotationDelta;
+			compass->rotation = 0.0;
+			compass->rotationDelta = 0.0;
+			compass->update(x, z, yaw, false, true);
+			compass->rotation = angle;
+			compass->rotationDelta = angleDelta;
+			uploadFX(*this, *compass);
+			return;
+		}
+}
+
+void Textures::restoreCompass()
+{
+	for (auto &fx : textureList)
+		if (auto *compass = dynamic_cast<TextureCompassFX *>(fx.get()))
+		{
+			compass->onTick();
+			uploadFX(*this, *compass);
+			return;
+		}
 }
 
 int_t Textures::smoothBlend(int_t c0, int_t c1)

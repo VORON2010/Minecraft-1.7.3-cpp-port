@@ -44,19 +44,44 @@ void TreeTile::onRemove(Level &level, int_t x, int_t y, int_t z)
 
 int_t TreeTile::getTexture(Facing face, int_t data)
 {
+	int_t axis = data & 12;
 	int_t type = data & TRUNK_TYPE_MASK;
-	if (face == Facing::UP || face == Facing::DOWN)
+	if (axis == 0 && (face == Facing::UP || face == Facing::DOWN))
+		return 21;
+	if (axis == 4 && (face == Facing::EAST || face == Facing::WEST))
+		return 21;
+	if (axis == 8 && (face == Facing::NORTH || face == Facing::SOUTH))
 		return 21;
 	if (type == SPRUCE_TRUNK)
 		return 116;
 	if (type == BIRCH_TRUNK)
 		return 117;
 	if (type == 3)
-		return 153; // 1.2.4 jungle log
+		return 153;
 	return 20;
 }
 
 int_t TreeTile::getSpawnResourcesAuxValue(int_t data)
 {
-	return data;
+	return data & 3;
+}
+
+int_t TreeTile::getPlacementData(Level &level, int_t x, int_t y, int_t z, Facing face, float clickX, float clickY, float clickZ, int_t data)
+{
+	(void)level; (void)x; (void)y; (void)z; (void)clickX; (void)clickY; (void)clickZ;
+	int_t axis = 0;
+	switch (face)
+	{
+	case Facing::NORTH:
+	case Facing::SOUTH:
+		axis = 8;
+		break;
+	case Facing::WEST:
+	case Facing::EAST:
+		axis = 4;
+		break;
+	default:
+		break;
+	}
+	return (data & 3) | axis;
 }

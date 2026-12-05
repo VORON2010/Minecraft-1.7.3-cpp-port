@@ -31,7 +31,7 @@ struct BiomeSpawnEntry
 	int_t maxCount = 1;
 };
 
-// Biomes from release 1.0 (the b1.8 set plus mushroom islands and the frozen biomes).
+// Biomes from 1.5.2 (1.0 set plus beaches, hills and jungles).
 class Biome
 {
 public:
@@ -53,6 +53,13 @@ public:
 	static Biome *iceMountains;
 	static Biome *mushroomIsland;
 	static Biome *mushroomIslandShore;
+	static Biome *beach;
+	static Biome *desertHills;
+	static Biome *forestHills;
+	static Biome *taigaHills;
+	static Biome *extremeHillsEdge;
+	static Biome *jungle;
+	static Biome *jungleHills;
 
 	static void init();
 
@@ -80,6 +87,7 @@ protected:
 	std::unique_ptr<Feature> fancyTree;
 	std::unique_ptr<Feature> birchTree;
 	std::unique_ptr<Feature> swampTree;
+	std::unique_ptr<Feature> grassFeature;
 
 public:
 	explicit Biome(int_t id);
@@ -91,8 +99,11 @@ public:
 	Biome &setName(const jstring &name) { this->name = name; return *this; }
 	Biome &setLeafColor(int_t color) { leafColor = color; return *this; }
 	Biome &setColor(int_t color) { this->color = color; return *this; }
+	Biome &setSnowCovered() { snowCovered = true; return *this; }
 
 	virtual Feature &getTreeFeature(Random &random);
+	// 1.5.2 pickPlant: трава (в джунглях иногда папоротник)
+	virtual Feature &getGrassFeature(Random &random);
 	virtual int_t getSkyColor(float temperature);
 	const std::vector<BiomeSpawnEntry> &getMobs(MobCategory category) const;
 

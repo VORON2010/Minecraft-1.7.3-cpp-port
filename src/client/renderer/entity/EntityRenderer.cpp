@@ -44,7 +44,7 @@ void EntityRenderer::renderFlame(Entity &e, double x, double y, double z, float 
 	glDisable(GL_LIGHTING);
 	int_t fireTexture = Tile::fire.tex;
 	int_t uIndex = (fireTexture & 15) << 4;
-	int_t vIndex = fireTexture & 240;
+	int_t vIndex = fireTexture & ~15;
 	float u0 = uIndex / 256.0f;
 	float u1 = (uIndex + 15.99f) / 256.0f;
 	float v0 = vIndex / 256.0f;
@@ -253,7 +253,7 @@ void EntityRenderer::renderFlat(AABB &bb)
 
 void EntityRenderer::postRender(Entity &entity, double x, double y, double z, float rot, float a)
 {
-	if (entityRenderDispatcher.options->fancyGraphics)
+	if (entityRenderDispatcher.options->fancyGraphics && !entity.isInvisible())
 	{
 		double dist = entityRenderDispatcher.distanceToSqr(entity.x, entity.y, entity.z);
 		float pow = static_cast<float>((1.0 - dist / 256.0) * shadowStrength);

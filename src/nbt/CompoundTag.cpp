@@ -8,6 +8,7 @@
 #include "nbt/DoubleTag.h"
 #include "nbt/StringTag.h"
 #include "nbt/ByteArrayTag.h"
+#include "nbt/IntArrayTag.h"
 #include "nbt/ListTag.h"
 
 #include "java/IOUtil.h"
@@ -208,4 +209,18 @@ void CompoundTag::print(const std::string &indent, std::ostream &os) const
 bool CompoundTag::isEmpty()
 {
 	return tags.empty();
+}
+
+void CompoundTag::putIntArray(const jstring &name, std::vector<int_t> &&value)
+{
+	put(name, Util::make_shared<IntArrayTag>(std::move(value)));
+}
+
+const std::vector<int_t> &CompoundTag::getIntArray(const jstring &name) const
+{
+	static const std::vector<int_t> empty;
+	auto it = tags.find(name);
+	if (it == tags.end() || it->second->getId() != TAG_Int_Array)
+		return empty;
+	return static_cast<IntArrayTag *>(it->second.get())->data;
 }

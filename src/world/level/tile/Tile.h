@@ -106,6 +106,17 @@ class AnvilTile;
 class CauldronTile;
 class EndPortalTile;
 class NetherWartTile;
+// 1.5.2: blocks 1.2-1.4.7
+class RedstoneLampTile;
+class EnderChestTile;
+class SkullTile;
+class BeaconTile;
+class WallTile;
+class CocoaTile;
+class FlowerPotTile;
+class WoodSlabTile;
+class CarrotTile;
+class PotatoTile;
 
 class Tile
 {
@@ -145,6 +156,12 @@ public:
 		SHAPE_DRAGON_EGG = 27,
 		SHAPE_ENTITYBLOCK_ANIMATED = 22,
 		SHAPE_ANVIL = 35,
+		// 1.5.2: blocks 1.2-1.4.7
+		SHAPE_COCOA = 28,
+		SHAPE_LOG = 31,
+		SHAPE_WALL = 32,
+		SHAPE_FLOWER_POT = 33,
+		SHAPE_BEACON = 34,
 	};
 
 	static std::array<Tile *, 256> tiles;
@@ -312,6 +329,28 @@ public:
 	static AnvilTile anvil;
 	static CauldronTile cauldron;
 	static Tile endStone;
+
+	// 1.5.2: blocks 1.2-1.4.7
+	static RedstoneLampTile redstoneLamp;
+	static RedstoneLampTile redstoneLampLit;
+	static WoodSlabTile woodSlabDouble;
+	static WoodSlabTile woodSlab;
+	static CocoaTile cocoa;
+	static StairTile stairsSandstone;
+	static OreTile emeraldOre;
+	static EnderChestTile enderChest;
+	static SkullTile skull;
+	static BeaconTile beacon;
+	static Tile emeraldBlock;
+	static StairTile stairsSpruce;
+	static StairTile stairsBirch;
+	static StairTile stairsJungle;
+	static WallTile cobbleWall;
+	static FlowerPotTile flowerPot;
+	static CarrotTile carrots;
+	static PotatoTile potatoes;
+	static ButtonTile buttonWood;
+	static void initTiles152();
 	static void initTiles();
 
 public:
@@ -401,7 +440,7 @@ public:
 	// 1.0 getDropCount(fortune, random)
 	virtual int_t getResourceCountForLootBonus(int_t bonus, Random &random) { (void)bonus; return getResourceCount(random); }
 	void spawnResourcesWithBonus(Level &level, int_t x, int_t y, int_t z, int_t data, int_t bonus);
-	void spawnResourcesBonus(Level &level, int_t x, int_t y, int_t z, int_t data, float chance, int_t bonus);
+	virtual void spawnResourcesBonus(Level &level, int_t x, int_t y, int_t z, int_t data, float chance, int_t bonus);
 	virtual int_t getResource(int_t data, Random &random);
 
 	float getDestroyProgress(Player &player);
@@ -409,10 +448,20 @@ public:
 	void spawnResources(Level &level, int_t x, int_t y, int_t z, int_t data);
 	virtual void spawnResources(Level &level, int_t x, int_t y, int_t z, int_t data, float chance);
 	void popResource(Level &level, int_t x, int_t y, int_t z, const class ItemInstance &stack);
+	// 1.4.7 Block.dropXp
+	void popExperience(Level &level, int_t x, int_t y, int_t z, int_t amount);
 
 	virtual int_t getSpawnResourcesAuxValue(int_t data);
 	// data a block gets when placed from an item with this damage value (1.4.7 BlockItem.getBlockMetadata)
 	virtual int_t getPlacedData(int_t itemData) { return itemData; }
+	// 1.5.2 getPlacementMetadata: data from the clicked face and the hit point inside the clicked block
+	virtual int_t getPlacementData(Level &level, int_t x, int_t y, int_t z, Facing face, float clickX, float clickY, float clickZ, int_t data)
+	{
+		(void)level; (void)x; (void)y; (void)z; (void)face; (void)clickX; (void)clickY; (void)clickZ;
+		return data;
+	}
+	// translation key of the item for a data value (1.5.2 BlockItem with variants)
+	virtual jstring getDescriptionIdForData(int_t data) { (void)data; return descriptionId; }
 
 	virtual HitResult clip(Level &level, int_t x, int_t y, int_t z, Vec3 &from, Vec3 &to);
 
@@ -450,10 +499,16 @@ public:
 
 	virtual void harvestBlock(Level &level, Player &player, int_t x, int_t y, int_t z, int_t data);
 	virtual void playerDestroy(Level &level, int_t x, int_t y, int_t z, int_t data);
+	// 1.5.2 beforeMinedByPlayer
+	virtual void playerWillDestroy(Level &level, int_t x, int_t y, int_t z, int_t data, Player &player) { (void)level; (void)x; (void)y; (void)z; (void)data; (void)player; }
 	virtual void onBlockDestroyedByExplosion(Level &level, int_t x, int_t y, int_t z) {}
 	virtual float getExplosionResistance(Entity *entity) { (void)entity; return explosionResistance / 5.0f; }
 	virtual void playBlock(Level &level, int_t x, int_t y, int_t z, int_t type, int_t data);
 	virtual int_t getMobilityFlag() const;
 	// 1.5.2 isPathfindable (Feather canWalkThrough): can a mob walk through this block
 	virtual bool isPathfindable(LevelSource &level, int_t x, int_t y, int_t z);
+	// 1.5.2 World.isTopSolid: can things stand on top of this block with that data
+	// 1.5.2 canSilkTouch
+	virtual bool isSilkTouchable() { return isCubeShaped() && !isEntityTile[id]; }
+	virtual bool hasSolidTop(int_t data) { (void)data; return material.isSolidBlocking() && isCubeShaped(); }
 };

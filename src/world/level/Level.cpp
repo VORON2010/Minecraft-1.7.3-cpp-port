@@ -53,6 +53,21 @@
 #include "world/level/Explosion.h"
 #include "util/Mth.h"
 #include "util/Profiler.h"
+#include "world/level/tile/SlabTile.h"
+#include "world/level/tile/FarmlandTile.h"
+#include "world/level/tile/Tile.h"
+
+namespace
+{
+	// 1.5.2 Block.USES_NEIGHBOR_LIGHT for the shapes that sit inside a block: all stairs, slabs, farmland
+	bool usesNeighborLight(int_t tile)
+	{
+		if (tile <= 0 || Tile::tiles[tile] == nullptr)
+			return false;
+		Tile *t = Tile::tiles[tile];
+		return t->getRenderShape() == Tile::SHAPE_STAIRS || dynamic_cast<SlabTile *>(t) != nullptr || tile == Tile::farmland.id;
+	}
+}
 
 int_t Level::maxLoop = 0;
 ulong_t Level::nextTickEntryId = 0;
@@ -288,6 +303,8 @@ Level::Level(Level &level, int_t dimension)
 	this->gameType = level.gameType;
 	this->mapFeatures = level.mapFeatures;
 	this->hardcore = level.hardcore;
+	this->generatorName = level.generatorName;
+	this->generatorOptions = level.generatorOptions;
 	this->time = level.time;
 	this->xSpawn = level.xSpawn;
 	this->ySpawn = level.ySpawn;
@@ -353,6 +370,13 @@ Level::Level(File *workingDirectory, const jstring &name, const jstring &levelNa
 		gameType = data->getInt(u"GameType");
 		mapFeatures = data->contains(u"MapFeatures") ? data->getBoolean(u"MapFeatures") : true;
 		hardcore = data->getBoolean(u"hardcore");
+		if (data->contains(u"generatorName"))
+		{
+			generatorName = data->getString(u"generatorName");
+			if (generatorName == u"default" && data->contains(u"generatorVersion") && data->getInt(u"generatorVersion") == 0)
+				generatorName = u"default_1_1";
+			generatorOptions = data->getString(u"generatorOptions");
+		}
 		xSpawn = data->getInt(u"SpawnX");
 		ySpawn = data->getInt(u"SpawnY");
 		zSpawn = data->getInt(u"SpawnZ");
@@ -398,6 +422,8 @@ Level::Level(File *workingDirectory, const jstring &name, const jstring &levelNa
 		gameType = nextCreateSettings.gameType;
 		mapFeatures = nextCreateSettings.mapFeatures;
 		hardcore = nextCreateSettings.hardcore;
+		generatorName = nextCreateSettings.generatorName;
+		generatorOptions = nextCreateSettings.generatorOptions;
 		nextCreateSettings = CreateSettings();
 	}
 
@@ -553,6 +579,9 @@ void Level::saveLevelData()
 	data->putInt(u"GameType", gameType);
 	data->putBoolean(u"MapFeatures", mapFeatures);
 	data->putBoolean(u"hardcore", hardcore);
+	data->putString(u"generatorName", generatorName == u"default_1_1" ? jstring(u"default") : generatorName);
+	data->putInt(u"generatorVersion", generatorName == u"default_1_1" ? 0 : (generatorName == u"default" ? 1 : 0));
+	data->putString(u"generatorOptions", generatorOptions);
 	data->putInt(u"SpawnX", xSpawn);
 	data->putInt(u"SpawnY", ySpawn);
 	data->putInt(u"SpawnZ", zSpawn);
@@ -810,6 +839,13 @@ void Level::notifyBlockChange(int_t x, int_t y, int_t z, int_t tile)
 	notifyBlocksOfNeighborChange(x, y, z, tile);
 }
 
+bool Level::isTopSolidBlocking(int_t x, int_t y, int_t z)
+{
+	int_t id = getTile(x, y, z);
+	Tile *t = id > 0 ? Tile::tiles[id] : nullptr;
+	return t != nullptr && t->hasSolidTop(getData(x, y, z));
+}
+
 bool Level::isBlockNormalCube(int_t x, int_t y, int_t z)
 {
 	int_t id = getTile(x, y, z);
@@ -960,7 +996,7 @@ int_t Level::getRawBrightness(int_t x, int_t y, int_t z, bool neighbors)
 	if (neighbors)
 	{
 		int_t tile = getTile(x, y, z);
-		if (tile == 60 || tile == 44 || tile == 53 || tile == 67)
+		if (usesNeighborLight(tile))
 		{
 			int_t brightness = getRawBrightness(x, y + 1, z, false);
 			int_t east = getRawBrightness(x + 1, y, z, false);
@@ -1427,6 +1463,12 @@ void Level::addParticle(const jstring &name, double x, double y, double z, doubl
 {
 	for (size_t i = 0; i < listeners.size(); ++i)
 		listeners[i]->addParticle(name, x, y, z, xa, ya, za);
+}
+
+void Level::addFireworksParticle(double x, double y, double z, double xa, double ya, double za, const CompoundTag *fireworks)
+{
+	for (size_t i = 0; i < listeners.size(); ++i)
+		listeners[i]->addFireworksParticle(x, y, z, xa, ya, za, fireworks);
 }
 
 void Level::levelEvent(int_t event, int_t x, int_t y, int_t z, int_t data)

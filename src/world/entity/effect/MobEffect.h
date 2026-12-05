@@ -71,10 +71,13 @@ private:
 	int_t effectId = 0;
 	int_t duration = 0;
 	int_t amplifier = 0;
+	// 1.5.2: beacon effects are ambient, their swirls are faint and rare
+	bool ambient = false;
 
 public:
 	MobEffectInstance() = default;
-	MobEffectInstance(int_t id, int_t duration, int_t amplifier) : effectId(id), duration(duration), amplifier(amplifier) {}
+	MobEffectInstance(int_t id, int_t duration, int_t amplifier, bool ambient = false)
+		: effectId(id), duration(duration), amplifier(amplifier), ambient(ambient) {}
 
 	void update(const MobEffectInstance &other);
 	bool tick(Mob &mob);
@@ -83,6 +86,7 @@ public:
 	int_t getId() const { return effectId; }
 	int_t getDuration() const { return duration; }
 	int_t getAmplifier() const { return amplifier; }
+	bool isAmbient() const { return ambient; }
 	const jstring &getDescriptionId() const;
 
 	static jstring formatDuration(const MobEffectInstance &instance);

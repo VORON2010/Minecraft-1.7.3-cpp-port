@@ -1,3 +1,4 @@
+#include "world/item/ItemArmor.h"
 #include "world/level/tile/BrewingStandTile.h"
 #include "world/item/Item.h"
 
@@ -157,6 +158,16 @@ bool CauldronTile::use(Level &level, int_t x, int_t y, int_t z, Player &player)
 		if (held->stackSize <= 0)
 			player.inventory.setItem(player.inventory.currentItem, ItemInstance());
 		level.setData(x, y, z, data - 1);
+	}
+	else if (data > 0)
+	{
+		// 1.5.2: water washes the dye off leather armour
+		auto *armor = dynamic_cast<ItemArmor *>(held->getItem());
+		if (armor != nullptr && armor->renderIndex == 0)
+		{
+			armor->removeArmorColor(*held);
+			level.setData(x, y, z, data - 1);
+		}
 	}
 	return true;
 }

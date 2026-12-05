@@ -11,6 +11,7 @@
 #include "world/entity/projectile/EntityArrow.h"
 #include "world/inventory/Container.h"
 #include "world/inventory/ContainerMenus.h"
+#include "world/inventory/EnderChestInventory.h"
 #include "world/level/Level.h"
 #include "world/level/material/Material.h"
 #include "world/level/material/LiquidMaterial.h"
@@ -25,7 +26,7 @@
 #include "world/item/Item.h"
 #include "java/Math.h"
 
-Player::Player(Level &level) : Mob(level)
+Player::Player(Level &level) : Mob(level), enderChestInventory(std::make_shared<EnderChestInventory>())
 {
 	inventorySlots = std::make_shared<ContainerPlayer>(inventory, !level.isOnline);
 	craftingInventory = inventorySlots;
@@ -632,6 +633,8 @@ void Player::readAdditionalSaveData(CompoundTag &tag)
 	experienceLevel = tag.getInt(u"XpLevel");
 	totalExperience = tag.getInt(u"XpTotal");
 	dimension = tag.getInt(u"Dimension");
+	if (auto ender = tag.getList(u"EnderItems"))
+		enderChestInventory->load(*ender);
 	if (tag.contains(u"abilities"))
 	{
 		auto ab = tag.getCompound(u"abilities");
@@ -691,6 +694,7 @@ void Player::addAdditionalSaveData(CompoundTag &tag)
 	tag.putInt(u"XpLevel", experienceLevel);
 	tag.putInt(u"XpTotal", totalExperience);
 	tag.putInt(u"Dimension", dimension);
+	tag.put(u"EnderItems", enderChestInventory->save());
 	auto ab = std::make_shared<CompoundTag>();
 	ab->putBoolean(u"invulnerable", abilities.invulnerable);
 	ab->putBoolean(u"flying", abilities.invulnerable); // 1.0 writes invulnerable here too

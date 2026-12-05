@@ -30,4 +30,19 @@ public:
 	int_t getHealAmount() const { return healAmount; }
 	float getSaturationModifier() const { return saturationModifier; }
 	bool isWolfsFavoriteMeat() const { return wolfsFavoriteMeat; }
+
+protected:
+	virtual void addEatEffects(ItemInstance &stack, Level &level, Player &player) const;
+};
+
+// 1.5.2 GoldenAppleItem: data 1 is the enchanted apple
+class GoldenAppleItem : public ItemFood
+{
+public:
+	GoldenAppleItem(int_t baseId, int_t healAmount, float saturationModifier, bool wolfsFavoriteMeat);
+	bool isFoil(const ItemInstance &stack) const override;
+	int_t getRarity(const ItemInstance &stack) const override;
+
+protected:
+	void addEatEffects(ItemInstance &stack, Level &level, Player &player) const override;
 };

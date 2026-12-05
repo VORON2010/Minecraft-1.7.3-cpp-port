@@ -43,6 +43,7 @@
 #include "world/level/tile/SlabTile.h"
 #include "world/level/tile/StoneTile.h"
 #include "world/item/Items.h"
+#include "world/item/TilePlacement.h"
 #include "world/stats/Achievement.h"
 #include "world/stats/AchievementList.h"
 #include "world/stats/StatFileWriter.h"
@@ -828,6 +829,13 @@ void Minecraft::handleMouseClick(int_t button)
 			ItemInstance *selected = player->getSelectedItem();
 			int_t selectedCount = selected != nullptr
 				? selected->stackSize.load(std::memory_order_relaxed) : 0;
+			// 1.5.2: the hit point inside the block goes to the placement
+			if (hitResult.pos != nullptr)
+			{
+				TilePlacement::clickX = static_cast<float>(hitResult.pos->x - x);
+				TilePlacement::clickY = static_cast<float>(hitResult.pos->y - y);
+				TilePlacement::clickZ = static_cast<float>(hitResult.pos->z - z);
+			}
 			if (gameMode->useItemOn(player, *level, selected, x, y, z, f))
 			{
 				canUseItem = false;

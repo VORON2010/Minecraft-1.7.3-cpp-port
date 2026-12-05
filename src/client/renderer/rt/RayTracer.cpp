@@ -243,7 +243,8 @@ bool RayTracer::init()
 
 void RayTracer::buildLut()
 {
-	std::vector<std::uint8_t> data(256 * 16 * 4, 0);
+	// 16 бит: ячейки атласа до 511
+	std::vector<std::uint16_t> data(256 * 16 * 4, 0);
 	for (int id = 1; id < 256; id++)
 	{
 		Tile *t = Tile::tiles[id];
@@ -258,7 +259,7 @@ void RayTracer::buildLut()
 				flags |= F_WATER;
 			else if (m == &Material::lava)
 				flags |= F_EMISSIVE | F_CUBE;
-			else if (shape == Tile::SHAPE_BLOCK)
+			else if (shape == Tile::SHAPE_BLOCK || shape == Tile::SHAPE_LOG)
 			{
 				if (t->isSolidRender())
 					flags |= F_OPAQUE;
@@ -276,11 +277,11 @@ void RayTracer::buildLut()
 			if (id == 241)
 				flags |= F_LAVA; // в шейдере это F_TINT: цветное стекло
 
-			std::uint8_t *p = &data[(d * 256 + id) * 4];
-			p[0] = static_cast<std::uint8_t>(t->getTexture(Facing::UP, d) & 0xFF);
-			p[1] = static_cast<std::uint8_t>(t->getTexture(Facing::NORTH, d) & 0xFF);
-			p[2] = static_cast<std::uint8_t>(t->getTexture(Facing::DOWN, d) & 0xFF);
-			p[3] = static_cast<std::uint8_t>(flags);
+			std::uint16_t *p = &data[(d * 256 + id) * 4];
+			p[0] = static_cast<std::uint16_t>(t->getTexture(Facing::UP, d) & 0x1FF);
+			p[1] = static_cast<std::uint16_t>(t->getTexture(Facing::NORTH, d) & 0x1FF);
+			p[2] = static_cast<std::uint16_t>(t->getTexture(Facing::DOWN, d) & 0x1FF);
+			p[3] = static_cast<std::uint16_t>(flags);
 		}
 	}
 	glGenTextures(1, &lutTex);
@@ -288,7 +289,7 @@ void RayTracer::buildLut()
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8UI, 256, 16, 0, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, data.data());
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16UI, 256, 16, 0, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, data.data());
 	glBindTexture(GL_TEXTURE_2D, 0);
 }
 

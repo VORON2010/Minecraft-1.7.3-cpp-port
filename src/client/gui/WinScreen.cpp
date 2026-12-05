@@ -58,7 +58,7 @@ void WinScreen::readLines(const jstring &path, bool tabs, Random *obfuscate)
 	if (is == nullptr)
 		return;
 	const jstring player = minecraft.user != nullptr ? minecraft.user->name : u"Player";
-	const jstring marker = u"§f§k§a§b";
+	const jstring marker = u"\u00a7f\u00a7k\u00a7a\u00a7b";
 	std::string raw;
 	while (std::getline(*is, raw))
 	{
@@ -71,7 +71,7 @@ void WinScreen::readLines(const jstring &path, bool tabs, Random *obfuscate)
 		{
 			size_t pos;
 			while ((pos = line.find(marker)) != jstring::npos)
-				line = line.substr(0, pos) + u"§f§k" + jstring(u"XXXXXXXX").substr(0, obfuscate->nextInt(4) + 3) + line.substr(pos + marker.size());
+				line = line.substr(0, pos) + u"\u00a7f\u00a7k" + jstring(u"XXXXXXXX").substr(0, obfuscate->nextInt(4) + 3) + line.substr(pos + marker.size());
 		}
 		if (line.empty())
 			lines.push_back(line);
@@ -98,7 +98,7 @@ void WinScreen::init()
 		lineHeights.push_back(h);
 		totalHeight += h;
 	}
-	font.fontHeight = 8;
+	font.fontHeight = 9;
 }
 
 void WinScreen::renderBg(float a)
@@ -173,7 +173,7 @@ void WinScreen::render(int_t xm, int_t ym, float a)
 		}
 		y += h;
 	}
-	font.fontHeight = 8;
+	font.fontHeight = 9;
 	glPopMatrix();
 
 	glBindTexture(GL_TEXTURE_2D, minecraft.textures.loadTexture(u"%blur%/misc/vignette.png"));

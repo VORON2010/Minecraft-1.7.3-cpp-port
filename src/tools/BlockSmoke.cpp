@@ -621,9 +621,8 @@ int runBlockSmoke()
 		ok &= expect(repeaterOut.itemID == Items::redstoneRepeater->getShiftedIndex(), "repeater recipe should match b173");
 		GridCraftingContainer stoneButtonRecipe{};
 		stoneButtonRecipe.slots[0] = ItemInstance(Tile::rock.id, 1, 0);
-		stoneButtonRecipe.slots[3] = ItemInstance(Tile::rock.id, 1, 0);
-		ItemInstance stoneButtonOut = Recipes::getInstance().getItemFor(stoneButtonRecipe);
-		ok &= expect(stoneButtonOut.itemID == Tile::buttonStone.id, "stone button recipe should use two stone stacked vertically");
+				ItemInstance stoneButtonOut = Recipes::getInstance().getItemFor(stoneButtonRecipe);
+		ok &= expect(stoneButtonOut.itemID == Tile::buttonStone.id, "one stone makes a stone button, as in 1.5.2");
 		GridCraftingContainer stonePlateRecipe{};
 		stonePlateRecipe.slots[0] = ItemInstance(Tile::rock.id, 1, 0);
 		stonePlateRecipe.slots[1] = ItemInstance(Tile::rock.id, 1, 0);
@@ -928,7 +927,7 @@ int runBlockSmoke()
 		armorPlayer.inventory.armorInventory[1] = ItemInstance(Items::legsIron->getShiftedIndex(), 1, 0);
 		armorPlayer.inventory.armorInventory[2] = ItemInstance(Items::plateIron->getShiftedIndex(), 1, 0);
 		armorPlayer.inventory.armorInventory[3] = ItemInstance(Items::helmetIron->getShiftedIndex(), 1, 0);
-		ok &= expect(armorPlayer.inventory.getArmorValue() == 20, "full iron armor should report 20 beta armor points");
+		ok &= expect(armorPlayer.inventory.getArmorValue() == 15, "full iron armor gives 15 points, as in 1.5.2");
 		ItemInstance &nearBreakBoots = armorPlayer.inventory.armorInventory[0];
 		nearBreakBoots.itemDamage = nearBreakBoots.getMaxDamage() - 1;
 		armorPlayer.inventory.hurtArmor(1);
@@ -1436,6 +1435,10 @@ int runBlockSmoke()
 		level.setTile(10, baseY, 0, 1);
 		ok &= expect(level.setTile(10, baseY + 1, 0, 53), "wood stair should place");
 		level.setTile(10, baseY + 2, 0, 1);
+		level.setTile(9, baseY + 1, 0, 1);
+		level.setTile(10, baseY + 1, 1, 1);
+		level.setTile(10, baseY + 1, -1, 1);
+		level.setTile(11, baseY + 1, 0, 0);
 		int_t eastBrightness = level.getRawBrightness(11, baseY + 1, 0, false);
 		ok &= expect(level.getRawBrightness(10, baseY + 1, 0) == eastBrightness, "stairs should sample neighboring brightness like beta");
 		level.setTile(12, baseY + 1, 0, 1);

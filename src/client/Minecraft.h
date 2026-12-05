@@ -184,6 +184,7 @@ public:
 	void handleMouseClick(int_t button);
 
 	void toggleFullscreen();
+	bool isFullscreen() const { return fullscreen; }
 	void resize(int_t w, int_t h);
 
 	void handleGrabTexture();

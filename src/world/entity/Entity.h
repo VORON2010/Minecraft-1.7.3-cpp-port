@@ -139,6 +139,7 @@ private:
 	static constexpr int_t FLAG_ONFIRE = 0;
 	static constexpr int_t FLAG_SNEAKING = 1;
 	static constexpr int_t FLAG_RIDING = 2;
+	static constexpr int_t FLAG_INVISIBLE = 5;
 
 	double xRideRotA = 0.0, yRideRotA = 0.0;
 
@@ -294,6 +295,9 @@ public:
 	virtual bool isSneaking();
 
 	void setSneaking(bool sneaking);
+	// 1.5.2 Entity.isInvisible: shared flag 5, set from the invisibility effect
+	bool isInvisible() { return getSharedFlag(FLAG_INVISIBLE); }
+	void setInvisible(bool invisible) { setSharedFlag(FLAG_INVISIBLE, invisible); }
 
 protected:
 	bool getSharedFlag(int_t flag);

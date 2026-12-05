@@ -8,6 +8,7 @@
 #include "nbt/FloatTag.h"
 #include "nbt/DoubleTag.h"
 #include "nbt/ByteArrayTag.h"
+#include "nbt/IntArrayTag.h"
 #include "nbt/StringTag.h"
 #include "nbt/ListTag.h"
 #include "nbt/CompoundTag.h"
@@ -93,6 +94,8 @@ Tag *Tag::newTag(byte_t type)
 			return new ListTag();
 		case TAG_Compound:
 			return new CompoundTag();
+		case TAG_Int_Array:
+			return new IntArrayTag();
 	}
 	return nullptr;
 }
@@ -123,6 +126,8 @@ jstring Tag::getTagName(byte_t type)
 			return u"TAG_List";
 		case TAG_Compound:
 			return u"TAG_Compound";
+		case TAG_Int_Array:
+			return u"TAG_Int_Array";
 	}
 	return u"UNKNOWN";
 }

@@ -2,6 +2,21 @@
 
 #include "world/level/Level.h"
 #include "world/level/material/GasMaterial.h"
+#include "world/level/tile/SlabTile.h"
+#include "world/level/tile/FarmlandTile.h"
+#include "world/level/tile/Tile.h"
+
+namespace
+{
+	// 1.5.2 Block.USES_NEIGHBOR_LIGHT for the shapes that sit inside a block: all stairs, slabs, farmland
+	bool usesNeighborLight(int_t tile)
+	{
+		if (tile <= 0 || Tile::tiles[tile] == nullptr)
+			return false;
+		Tile *t = Tile::tiles[tile];
+		return t->getRenderShape() == Tile::SHAPE_STAIRS || dynamic_cast<SlabTile *>(t) != nullptr || tile == Tile::farmland.id;
+	}
+}
 
 Region::Region(Level &level, int_t x0, int_t y0, int_t z0, int_t x1, int_t y1, int_t z1) : level(level)
 {
@@ -58,7 +73,7 @@ int_t Region::getRawBrightness(int_t x, int_t y, int_t z, bool neighbors)
 	if (neighbors)
 	{
 		int_t tile = getTile(x, y, z);
-		if (tile == 60 || tile == 44 || tile == 53 || tile == 67)
+		if (usesNeighborLight(tile))
 		{
 			int_t brightness = getRawBrightness(x, y + 1, z, false);
 			int_t east = getRawBrightness(x + 1, y, z, false);

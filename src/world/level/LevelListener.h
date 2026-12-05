@@ -6,6 +6,7 @@
 class Entity;
 class Player;
 class TileEntity;
+class CompoundTag;
 
 class LevelListener
 {
@@ -24,4 +25,9 @@ public:
 	virtual void playStreamingMusic(const jstring &name, int_t x, int_t y, int_t z) = 0;
 	virtual void tileEntityChanged(int_t x, int_t y, int_t z, std::shared_ptr<TileEntity> tileEntity) = 0;
 	virtual void levelEvent(Player *player, int_t event, int_t x, int_t y, int_t z, int_t data) = 0;
+	// 1.5.2: firework explosion
+	virtual void addFireworksParticle(double x, double y, double z, double xa, double ya, double za, const CompoundTag *fireworks)
+	{
+		(void)x; (void)y; (void)z; (void)xa; (void)ya; (void)za; (void)fireworks;
+	}
 };

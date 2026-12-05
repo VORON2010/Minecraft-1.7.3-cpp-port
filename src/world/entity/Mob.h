@@ -64,6 +64,8 @@ protected:
 	float renderOffset = 0.0f;
 
 public:
+	// 1.5.2 WitherEntity.onSummoned: the boss built from skulls and soul sand
+	virtual void onSummoned() {}
 	bool interpolateOnly = false;
 
 	float oAttackAnim = 0.0f;
@@ -126,6 +128,7 @@ private:
 protected:
 	std::map<int_t, MobEffectInstance> activeEffects;
 	bool effectsDirty = false;
+	bool effectsAmbient = false;
 	int_t effectColor = 0;
 	bool hurtBypassesArmor = false;
 
@@ -187,6 +190,9 @@ public:
 	~Mob() override;
 
 	virtual bool useNewAi() { return false; }
+	// 1.5.2 MobEntity.isLuredByCarrotOnStick and eatGrass
+	virtual bool canBeControlledByRider() { return false; }
+	virtual void ate() {}
 	LookControl &getLookControl() { return *lookControl; }
 	MoveControl &getMoveControl() { return *moveControl; }
 	JumpControl &getJumpControl() { return *jumpControl; }
@@ -216,6 +222,36 @@ public:
 	bool hasRestriction() const { return restrictRadius != -1.0f; }
 	// 1.5.2 setEntityVariety (spawn eggs, natural spawns)
 	virtual void setEntityVariety() {}
+
+	// 1.5.2 MobEntity: health cap, the goal AI's target and who hit us last
+private:
+	std::weak_ptr<Mob> attackTargetMob;
+	std::weak_ptr<Mob> lastHurtByMob;
+	int_t lastHurtByMobTime = 0;
+
+public:
+	bool handSwinging = false;
+	int_t handSwingTicks = 0;
+
+	virtual int_t getMaxHealth() { return 20; }
+	std::shared_ptr<Mob> getAttackTarget() const;
+	virtual void setAttackTarget(const std::shared_ptr<Mob> &target) { attackTargetMob = target; }
+	std::shared_ptr<Mob> getLastHurtByMob() const;
+	void setLastHurtByMob(const std::shared_ptr<Mob> &mob);
+	// 1.5.2 tryDamage: the melee goals hit through this
+	virtual bool doHurtTarget(Entity &target) { (void)target; return false; }
+	// 1.5.2 onKill
+	virtual void killed(Mob &victim) { (void)victim; }
+	// 1.5.2 canExplode(Class): may this mob go after that one
+	virtual bool canAttackType(Entity &target) { (void)target; return true; }
+	// 1.5.2 swingArm / updateArmSwing
+	void swingArm();
+	void updateArmSwing();
+	// 1.5.2 dropRareItem: one in forty when a player got the kill
+	virtual void dropRareDeathLoot(int_t chance) { (void)chance; }
+	// 1.5.2 DamageSource.magic / wither (hurtByMagic sets the first)
+	bool hurtIsMagic = false;
+	bool hurtByWither(int_t dmg);
 
 protected:
 	virtual void defineSynchedData();

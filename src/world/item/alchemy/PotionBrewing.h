@@ -15,6 +15,7 @@ public:
 	static const jstring SPIDER_EYE;
 	static const jstring FERMENTED_SPIDER_EYE;
 	static const jstring GLISTERING_MELON;
+	static const jstring GOLDEN_CARROT;
 	static const jstring BLAZE_POWDER;
 	static const jstring MAGMA_CREAM;
 	static const jstring REDSTONE;

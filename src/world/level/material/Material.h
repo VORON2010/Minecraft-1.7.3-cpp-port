@@ -39,6 +39,8 @@ public:
 	static Material &snow();
 	static Material &ice();
 	static Material &circuits();
+	// 1.5.2 REDSTONE_LAMP: plain solid block
+	static Material &redstoneLamp();
 
 private:
 	bool flammableFlag = false;

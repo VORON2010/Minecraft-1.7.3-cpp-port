@@ -12,4 +12,6 @@ public:
 	
 	static const jstring &getDyeColorName(int_t colour);
 	void saddleEntity(ItemInstance &stack, Mob &target) const override;
+	// 1.4.7 DyeItem.useOn: bone meal grows plants, cocoa beans go on jungle logs
+	bool useOn(ItemInstance &stack, Player &player, Level &level, int_t x, int_t y, int_t z, Facing face) const override;
 };

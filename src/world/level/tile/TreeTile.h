@@ -20,4 +20,8 @@ public:
 	int_t getTexture(Facing face, int_t data) override;
 
 	int_t getSpawnResourcesAuxValue(int_t data) override;
+
+	// 1.5.2 LogBlock: data & 12 is the axis (0 up, 4 east-west, 8 north-south)
+	Shape getRenderShape() override { return SHAPE_LOG; }
+	int_t getPlacementData(Level &level, int_t x, int_t y, int_t z, Facing face, float clickX, float clickY, float clickZ, int_t data) override;
 };

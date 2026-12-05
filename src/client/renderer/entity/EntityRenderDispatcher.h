@@ -41,10 +41,10 @@ public:
 	static EntityRenderDispatcher instance;
 
 	static PlayerRenderer playerRenderer;
+	static ItemRenderer &getItemRenderer();
 
 private:
 	static FallingTileRenderer &getFallingTileRenderer();
-	static ItemRenderer &getItemRenderer();
 	static MinecartRenderer &getMinecartRenderer();
 	static BoatRenderer &getBoatRenderer();
 	static TNTPrimedRenderer &getTNTPrimedRenderer();

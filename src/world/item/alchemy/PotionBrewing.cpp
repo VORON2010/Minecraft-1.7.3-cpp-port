@@ -9,6 +9,7 @@ const jstring PotionBrewing::GHAST_TEAR = u"+0-1-2-3&4-4+13";
 const jstring PotionBrewing::SPIDER_EYE = u"-0-1+2-3&4-4+13";
 const jstring PotionBrewing::FERMENTED_SPIDER_EYE = u"-0+3-4+13";
 const jstring PotionBrewing::GLISTERING_MELON = u"+0-1+2-3&4-4+13";
+const jstring PotionBrewing::GOLDEN_CARROT = u"-0+1+2-3+13&4-4";
 const jstring PotionBrewing::BLAZE_POWDER = u"+0-1-2+3&4-4+13";
 const jstring PotionBrewing::MAGMA_CREAM = u"+0+1-2-3&4-4+13";
 const jstring PotionBrewing::REDSTONE = u"-5+6-7";
@@ -41,6 +42,9 @@ namespace
 			{MobEffect::harm.id, u"!0 & !1 & 2 & 3"},
 			{MobEffect::movementSlowdown.id, u"!0 & 1 & !2 & 3 & 3+6"},
 			{MobEffect::damageBoost.id, u"0 & !1 & !2 & 3 & 3+6"},
+			// 1.4: night vision and invisibility
+			{MobEffect::nightVision.id, u"!0 & 1 & 2 & !3 & 2+6"},
+			{MobEffect::invisibility.id, u"!0 & 1 & 2 & 3 & 2+6"},
 		};
 		return m;
 	}

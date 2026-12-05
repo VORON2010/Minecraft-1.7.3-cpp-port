@@ -6,6 +6,7 @@
 #include "client/locale/Language.h"
 #include "world/entity/player/Player.h"
 #include "world/item/Item.h"
+#include "world/item/Items.h"
 #include "world/item/ItemDye.h"
 #include "world/item/ItemInstance.h"
 #include "world/level/tile/ClothTile.h"
@@ -37,7 +38,7 @@ jstring ContainerScreen::getTooltipName(const ItemInstance &stack)
 	else if (stack.itemID > 0 && stack.itemID < static_cast<int_t>(Tile::tiles.size()) && Tile::tiles[stack.itemID] != nullptr)
 	{
 		
-		key = Tile::tiles[stack.itemID]->descriptionId;
+		key = Tile::tiles[stack.itemID]->getDescriptionIdForData(stack.itemDamage);
 		if (stack.itemID == 145)
 		{
 			static const char16_t *const anvilNames[] = {u".intact", u".slightlyDamaged", u".veryDamaged"};
@@ -58,32 +59,62 @@ jstring ContainerScreen::getTooltipName(const ItemInstance &stack)
 	return name.substr(start, end - start);
 }
 
+// 1.5.2 ItemStack.getTooltip plus the colouring from InventoryMenuScreen.renderTooltip
 std::vector<jstring> ContainerScreen::getTooltipLines(const ItemInstance &stack, const Options *options)
 {
 	std::vector<jstring> lines;
-	jstring name = getTooltipName(stack);
-	if (!name.empty())
-		lines.push_back(stack.isEnchanted() ? u"\u00a7b" + name : (!stack.storedEnchantments.empty() ? u"\u00a7e" + name : name));
-	for (const auto *list : {&stack.enchantments, &stack.storedEnchantments})
-		for (const auto &e : *list)
-			if (e.first >= 0 && e.first < 256 && Enchantment::enchantments[e.first] != nullptr)
-				lines.push_back(u"\u00a77" + Enchantment::enchantments[e.first]->getFullname(e.second));
-	if (Item *item = stack.getItem())
-		item->appendHoverText(stack, lines);
-
-	if (options != nullptr && options->advancedItemTooltips)
+	Item *item = stack.getItem();
+	bool advanced = options != nullptr && options->advancedItemTooltips;
+	bool customName = !stack.customName.empty();
+	jstring name = customName ? stack.customName : getTooltipName(stack);
+	if (customName)
+		name = u"\u00a7o" + name + u"\u00a7r";
+	if (advanced)
 	{
-		Item *item = stack.getItem();
-		if (item != nullptr && item->getMaxDamage() > 0)
+		jstring close;
+		if (!name.empty())
 		{
-			int_t remaining = item->getMaxDamage() - stack.itemDamage;
-			lines.push_back(u"Durability: " + String::toString(remaining) + u" / " + String::toString(item->getMaxDamage()));
+			name += u" (";
+			close = u")";
 		}
-		jstring idStr = u"#" + String::toString(stack.itemID);
-		if (stack.itemDamage != 0)
-			idStr += u"/" + String::toString(stack.itemDamage);
-		lines.push_back(idStr);
+		jstring id = String::toString(stack.itemID);
+		while (id.size() < 4)
+			id = u"0" + id;
+		if (stack.getHasSubtypes())
+			name += u"#" + id + u"/" + String::toString(stack.itemDamage) + close;
+		else
+			name += u"#" + id + close;
 	}
+	else if (!customName && Items::map != nullptr && stack.itemID == Items::map->getShiftedIndex())
+		name += u" #" + String::toString(stack.itemDamage);
+	lines.push_back(name);
+	if (item != nullptr)
+		item->appendHoverText(stack, lines);
+	for (const auto &e : stack.enchantments)
+		if (e.first >= 0 && e.first < 256 && Enchantment::enchantments[e.first] != nullptr)
+			lines.push_back(Enchantment::enchantments[e.first]->getFullname(e.second));
+	if (stack.displayColor >= 0)
+	{
+		if (advanced)
+		{
+			static const char16_t digits[] = u"0123456789ABCDEF";
+			jstring hexColor;
+			for (int_t value = stack.displayColor; value > 0 || hexColor.empty(); value >>= 4)
+				hexColor.insert(hexColor.begin(), digits[value & 15]);
+			lines.push_back(u"Color: #" + hexColor);
+		}
+		else
+			lines.push_back(u"\u00a7o" + Language::getInstance().getElement(u"item.dyed"));
+	}
+	for (const jstring &line : stack.lore)
+		lines.push_back(u"\u00a75\u00a7o" + line);
+	if (advanced && item != nullptr && item->getMaxDamage() > 0 && stack.itemDamage > 0)
+		lines.push_back(u"Durability: " + String::toString(item->getMaxDamage() - stack.itemDamage) + u" / " + String::toString(item->getMaxDamage()));
+
+	int_t rarity = item != nullptr ? item->getRarity(stack) : (stack.isEnchanted() ? 11 : 15);
+	static const char16_t hex[] = u"0123456789abcdef";
+	for (size_t i = 0; i < lines.size(); ++i)
+		lines[i] = (i == 0 ? jstring(u"\u00a7") + hex[rarity & 15] : jstring(u"\u00a77")) + lines[i];
 	return lines;
 }
 

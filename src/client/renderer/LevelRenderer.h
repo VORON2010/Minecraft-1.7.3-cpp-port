@@ -24,6 +24,7 @@
 
 #include "util/Memory.h"
 
+class CompoundTag;
 class Minecraft;
 
 class LevelRenderer : public LevelListener
@@ -150,6 +151,7 @@ public:
 	void playSound(const jstring &name, double x, double y, double z, float volume, float pitch) override;
 
 	void addParticle(const jstring &name, double x, double y, double z, double xa, double ya, double za) override;
+	void addFireworksParticle(double x, double y, double z, double xa, double ya, double za, const CompoundTag *fireworks) override;
 
 	void playMusic(const jstring &name, double x, double y, double z, float songOffset) override;
 

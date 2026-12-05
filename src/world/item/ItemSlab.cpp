@@ -1,111 +1,76 @@
 #include "world/item/ItemSlab.h"
 
 #include "world/item/ItemInstance.h"
+#include "world/item/TilePlacement.h"
 #include "world/entity/player/Player.h"
 #include "world/level/Level.h"
 #include "world/level/tile/SlabTile.h"
 #include "world/level/tile/Tile.h"
 #include "world/phys/AABB.h"
 
-namespace
+ItemSlab::ItemSlab(int_t baseId, SlabTile &singleSlab, SlabTile &doubleSlab)
+	: Item(baseId), singleSlab(singleSlab), doubleSlab(doubleSlab)
 {
-	bool isReplaceable(Level &level, int_t x, int_t y, int_t z)
-	{
-		int_t existingId = level.getTile(x, y, z);
-		return existingId == 0 || existingId == 78;
-	}
-
-	void moveToPlacementTarget(int_t &x, int_t &y, int_t &z, Facing face)
-	{
-		switch (face)
-		{
-		case Facing::DOWN: y--; break;
-		case Facing::UP: y++; break;
-		case Facing::NORTH: z--; break;
-		case Facing::SOUTH: z++; break;
-		case Facing::WEST: x--; break;
-		case Facing::EAST: x++; break;
-		default: break;
-		}
-	}
-
-	bool canPlace(Level &level, Tile &tile, int_t x, int_t y, int_t z)
-	{
-		if (!isReplaceable(level, x, y, z))
-			return false;
-		AABB *placementBox = tile.getAABB(level, x, y, z);
-		return placementBox == nullptr || level.isUnobstructed(*placementBox);
-	}
-}
-
-ItemSlab::ItemSlab(int_t baseId) : Item(baseId)
-{
+	setMaxDamage(0);
 	setHasSubtypes(true);
 }
 
 int_t ItemSlab::getIcon(const ItemInstance &stack) const
 {
-	return Tile::slabSingle.getTexture(Facing::NORTH, stack.itemDamage);
+	return singleSlab.getTexture(Facing::NORTH, stack.itemDamage);
 }
 
 jstring ItemSlab::getDescriptionId(const ItemInstance &stack) const
 {
+	return singleSlab.getDescriptionIdForData(stack.itemDamage);
+}
 
-	static const jstring names[] = {u"stone", u"sand", u"wood", u"cobble", u"brick", u"smoothStoneBrick"};
-	int_t variant = stack.itemDamage;
-	if (variant < 0 || variant > 5)
-		variant = 0;
-	return Tile::slabSingle.descriptionId + u"." + names[variant];
+bool ItemSlab::placeDouble(ItemInstance &stack, Level &level, int_t x, int_t y, int_t z, int_t kind) const
+{
+	AABB *box = doubleSlab.getAABB(level, x, y, z);
+	if ((box == nullptr || level.isUnobstructed(*box)) && level.setTileAndData(x, y, z, doubleSlab.id, kind))
+	{
+		if (StepSound *ss = doubleSlab.soundType)
+			level.playSoundEffect(x + 0.5f, y + 0.5f, z + 0.5f, ss->getPlaceSound(), (ss->getVolume() + 1.0f) / 2.0f, ss->getPitch() * 0.8f);
+		stack.stackSize--;
+	}
+	return true;
 }
 
 bool ItemSlab::useOn(ItemInstance &stack, Player &player, Level &level, int_t x, int_t y, int_t z, Facing face) const
 {
-	(void)player;
-	if (stack.isEmpty())
+	return useOnHit(stack, player, level, x, y, z, face, 0.5f, 0.5f, 0.5f);
+}
+
+bool ItemSlab::useOnHit(ItemInstance &stack, Player &player, Level &level, int_t x, int_t y, int_t z, Facing face, float clickX, float clickY, float clickZ) const
+{
+	if (stack.stackSize <= 0)
 		return false;
-
-	int_t variant = stack.itemDamage & 7;
-	int_t placeX = x;
-	int_t placeY = y;
-	int_t placeZ = z;
-	if (level.getTile(x, y, z) != 78)
-		moveToPlacementTarget(placeX, placeY, placeZ, face);
-
-	if (placeY > 0 && isReplaceable(level, placeX, placeY, placeZ) &&
-		level.getTile(placeX, placeY - 1, placeZ) == Tile::slabSingle.id &&
-		(level.getData(placeX, placeY - 1, placeZ) & 7) == variant)
-	{
-		AABB *placementBox = Tile::slabDouble.getAABB(level, placeX, placeY - 1, placeZ);
-		if (placementBox != nullptr && !level.isUnobstructed(*placementBox))
-			return true;
-		if (!level.setTileAndData(placeX, placeY - 1, placeZ, Tile::slabDouble.id, variant))
-			return true;
-		if (Tile::slabDouble.soundType != nullptr)
-		{
-			StepSound *ss = Tile::slabDouble.soundType;
-			level.playSoundEffect((double)placeX + 0.5, (double)(placeY - 1) + 0.5, (double)placeZ + 0.5,
-				ss->getPlaceSound(), (ss->getVolume() + 1.0f) / 2.0f, ss->getPitch() * 0.8f);
-		}
-		stack.stackSize--;
+	int_t tile = level.getTile(x, y, z);
+	int_t data = level.getData(x, y, z);
+	int_t kind = data & 7;
+	bool top = (data & 8) != 0;
+	if (((face == Facing::UP && !top) || (face == Facing::DOWN && top)) && tile == singleSlab.id && kind == stack.itemDamage)
+		return placeDouble(stack, level, x, y, z, kind);
+	if (combineSlabs(stack, level, x, y, z, face))
 		return true;
-	}
+	float oldX = TilePlacement::clickX, oldY = TilePlacement::clickY, oldZ = TilePlacement::clickZ;
+	TilePlacement::clickX = clickX;
+	TilePlacement::clickY = clickY;
+	TilePlacement::clickZ = clickZ;
+	bool placed = TilePlacement::place(stack, player, level, x, y, z, face, singleSlab.id, stack.itemDamage);
+	TilePlacement::clickX = oldX;
+	TilePlacement::clickY = oldY;
+	TilePlacement::clickZ = oldZ;
+	return placed;
+}
 
-	if (!canPlace(level, Tile::slabSingle, placeX, placeY, placeZ))
-		return true;
-	if (!level.setTileAndData(placeX, placeY, placeZ, Tile::slabSingle.id, variant))
-		return true;
-
-	int_t placedId = level.getTile(placeX, placeY, placeZ);
-	bool mergedDown = placeY > 0 && level.getTile(placeX, placeY - 1, placeZ) == Tile::slabDouble.id && (level.getData(placeX, placeY - 1, placeZ) & 7) == variant;
-	if (placedId != Tile::slabSingle.id && !mergedDown)
-		return true;
-
-	if (Tile::slabSingle.soundType != nullptr)
-	{
-		StepSound *ss = Tile::slabSingle.soundType;
-		level.playSoundEffect((double)placeX + 0.5, (double)placeY + 0.5, (double)placeZ + 0.5,
-			ss->getPlaceSound(), (ss->getVolume() + 1.0f) / 2.0f, ss->getPitch() * 0.8f);
-	}
-	stack.stackSize--;
-	return true;
+bool ItemSlab::combineSlabs(ItemInstance &stack, Level &level, int_t x, int_t y, int_t z, Facing face) const
+{
+	TilePlacement::offset(x, y, z, face);
+	int_t tile = level.getTile(x, y, z);
+	int_t kind = level.getData(x, y, z) & 7;
+	if (tile == singleSlab.id && kind == stack.itemDamage)
+		return placeDouble(stack, level, x, y, z, kind);
+	return false;
 }

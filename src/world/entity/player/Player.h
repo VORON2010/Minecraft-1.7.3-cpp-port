@@ -12,6 +12,7 @@ class EntityItem;
 class EntityFish;
 class StatBase;
 class Container;
+class EnderChestInventory;
 
 class Player : public Mob
 {
@@ -48,6 +49,8 @@ public:
 	int_t dmgSpill = 0;
 	int_t enchantSpill = 0;
 	InventoryPlayer inventory = InventoryPlayer(this);
+	// 1.5.2 getEnderChestInventory
+	std::shared_ptr<EnderChestInventory> enderChestInventory;
 	std::shared_ptr<Container> inventorySlots;
 	std::shared_ptr<Container> craftingInventory;
 	std::unique_ptr<TilePos> playerSpawnPosition;

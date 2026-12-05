@@ -165,3 +165,8 @@ int_t Item::getLayerColor(const ItemInstance &stack, int_t layer) const
 	(void)layer;
 	return getColor(stack.getAuxValue());
 }
+
+int_t Item::getRarity(const ItemInstance &stack) const
+{
+	return stack.isEnchanted() ? 11 : 15;
+}

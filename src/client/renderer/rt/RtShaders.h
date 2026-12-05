@@ -1065,7 +1065,8 @@ void main()
 	}
 	vec4 vp = gl_ModelViewMatrix * v;
 	vFog = length(vp.xyz);
-	vUv = uv;
+	// атлас 256x512: v сжимает матрица текстуры
+	vUv = (gl_TextureMatrix[0] * vec4(uv, 0.0, 1.0)).xy;
 	gl_FrontColor = gl_Color;
 	gl_Position = gl_ProjectionMatrix * vp;
 }

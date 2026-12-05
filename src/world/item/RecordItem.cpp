@@ -24,3 +24,9 @@ bool RecordItem::useOn(ItemInstance &stack, Player &player, Level &level, int_t 
 	stack.stackSize--;
 	return true;
 }
+void RecordItem::appendHoverText(const ItemInstance &stack, std::vector<jstring> &lines) const
+{
+	(void)stack;
+	// the port's own discs (2012+) are not by C418
+	lines.push_back(getShiftedIndex() < 2268 ? u"C418 - " + recordName : recordName);
+}

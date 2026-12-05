@@ -443,12 +443,13 @@ void Entity::move(double xd, double yd, double zd)
 	}
 
 
-	int_t x0 = Mth::floor(bb.x0);
-	int_t x1 = Mth::floor(bb.x1);
-	int_t y0 = Mth::floor(bb.y0);
-	int_t y1 = Mth::floor(bb.y1);
-	int_t z0 = Mth::floor(bb.z0);
-	int_t z1 = Mth::floor(bb.z1);
+	// 1.5.2 checkBlockCollisions: the box is shrunk a little so touching a face is not being inside
+	int_t x0 = Mth::floor(bb.x0 + 0.001);
+	int_t x1 = Mth::floor(bb.x1 - 0.001);
+	int_t y0 = Mth::floor(bb.y0 + 0.001);
+	int_t y1 = Mth::floor(bb.y1 - 0.001);
+	int_t z0 = Mth::floor(bb.z0 + 0.001);
+	int_t z1 = Mth::floor(bb.z1 - 0.001);
 
 	if (level.hasChunksAt(x0, y0, z0, x1, y1, z1))
 	{

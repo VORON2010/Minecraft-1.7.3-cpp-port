@@ -109,6 +109,87 @@ void ItemInHandRenderer::renderMapFirstPerson(float a, float h)
 
 namespace HeldItemRenderer
 {
+	// 1.5.2 ItemInHandRenderer.draw: the icon as a sprite with depth
+	void drawExtruded(float u0, float u1, float v0, float v1, float dd)
+	{
+		Tesselator &t = Tesselator::instance;
+		const float r = 1.0f;
+		t.begin();
+		t.normal(0.0f, 0.0f, 1.0f);
+		t.vertexUV(0.0, 0.0, 0.0, u0, v1);
+		t.vertexUV(r, 0.0, 0.0, u1, v1);
+		t.vertexUV(r, 1.0, 0.0, u1, v0);
+		t.vertexUV(0.0, 1.0, 0.0, u0, v0);
+		t.end();
+
+		t.begin();
+		t.normal(0.0f, 0.0f, -1.0f);
+		t.vertexUV(0.0, 1.0, 0.0f - dd, u0, v0);
+		t.vertexUV(r, 1.0, 0.0f - dd, u1, v0);
+		t.vertexUV(r, 0.0, 0.0f - dd, u1, v1);
+		t.vertexUV(0.0, 0.0, 0.0f - dd, u0, v1);
+		t.end();
+
+		t.begin();
+		t.normal(-1.0f, 0.0f, 0.0f);
+		for (int_t i = 0; i < TileSize::size; i++)
+		{
+			float p = i / TileSize::sizeFloat;
+			float uu = u0 + (u1 - u0) * p - TileSize::texNudge;
+			float xx = r * p;
+			t.vertexUV(xx, 0.0, 0.0f - dd, uu, v1);
+			t.vertexUV(xx, 0.0, 0.0, uu, v1);
+			t.vertexUV(xx, 1.0, 0.0, uu, v0);
+			t.vertexUV(xx, 1.0, 0.0f - dd, uu, v0);
+		}
+		t.end();
+
+		t.begin();
+		t.normal(1.0f, 0.0f, 0.0f);
+		for (int_t i = 0; i < TileSize::size; i++)
+		{
+			float p = i / TileSize::sizeFloat;
+			float uu = u0 + (u1 - u0) * p - TileSize::texNudge;
+			float xx = r * p + TileSize::reciprocal;
+			t.vertexUV(xx, 1.0, 0.0f - dd, uu, v0);
+			t.vertexUV(xx, 1.0, 0.0, uu, v0);
+			t.vertexUV(xx, 0.0, 0.0, uu, v1);
+			t.vertexUV(xx, 0.0, 0.0f - dd, uu, v1);
+		}
+		t.end();
+
+		t.begin();
+		t.normal(0.0f, 1.0f, 0.0f);
+		for (int_t i = 0; i < TileSize::size; i++)
+		{
+			float p = i / TileSize::sizeFloat;
+			float vv = v1 + (v0 - v1) * p - TileSize::texNudge;
+			float yy = r * p + TileSize::reciprocal;
+			t.vertexUV(0.0, yy, 0.0, u0, vv);
+			t.vertexUV(r, yy, 0.0, u1, vv);
+			t.vertexUV(r, yy, 0.0f - dd, u1, vv);
+			t.vertexUV(0.0, yy, 0.0f - dd, u0, vv);
+		}
+		t.end();
+
+		t.begin();
+		t.normal(0.0f, -1.0f, 0.0f);
+		for (int_t i = 0; i < TileSize::size; i++)
+		{
+			float p = i / TileSize::sizeFloat;
+			float vv = v1 + (v0 - v1) * p - TileSize::texNudge;
+			float yy = r * p;
+			t.vertexUV(r, yy, 0.0, u1, vv);
+			t.vertexUV(0.0, yy, 0.0, u0, vv);
+			t.vertexUV(0.0, yy, 0.0f - dd, u0, vv);
+			t.vertexUV(r, yy, 0.0f - dd, u1, vv);
+		}
+		t.end();
+	}
+}
+
+namespace HeldItemRenderer
+{
 	int_t iconOverride = -1;
 
 	void render(Textures &textures, TileRenderer &tileRenderer, ItemInstance &item, float brightness)
@@ -159,79 +240,7 @@ namespace HeldItemRenderer
 			glTranslatef(-0.9375f, -0.0625f, 0.0f);
 			float dd = 0.0625f;
 
-			auto drawQuad = [&](float u0, float u1, float v0, float v1) {
-				t.begin();
-				t.normal(0.0f, 0.0f, 1.0f);
-				t.vertexUV(0.0, 0.0, 0.0, u0, v1);
-				t.vertexUV(r, 0.0, 0.0, u1, v1);
-				t.vertexUV(r, 1.0, 0.0, u1, v0);
-				t.vertexUV(0.0, 1.0, 0.0, u0, v0);
-				t.end();
-	
-				t.begin();
-				t.normal(0.0f, 0.0f, -1.0f);
-				t.vertexUV(0.0, 1.0, 0.0f - dd, u0, v0);
-				t.vertexUV(r, 1.0, 0.0f - dd, u1, v0);
-				t.vertexUV(r, 0.0, 0.0f - dd, u1, v1);
-				t.vertexUV(0.0, 0.0, 0.0f - dd, u0, v1);
-				t.end();
-	
-				t.begin();
-				t.normal(-1.0f, 0.0f, 0.0f);
-				for (int_t i = 0; i < TileSize::size; i++)
-				{
-					float p = i / TileSize::sizeFloat;
-					float uu = u0 + (u1 - u0) * p - TileSize::texNudge;
-					float xx = r * p;
-					t.vertexUV(xx, 0.0, 0.0f - dd, uu, v1);
-					t.vertexUV(xx, 0.0, 0.0, uu, v1);
-					t.vertexUV(xx, 1.0, 0.0, uu, v0);
-					t.vertexUV(xx, 1.0, 0.0f - dd, uu, v0);
-				}
-				t.end();
-	
-				t.begin();
-				t.normal(1.0f, 0.0f, 0.0f);
-				for (int_t i = 0; i < TileSize::size; i++)
-				{
-					float p = i / TileSize::sizeFloat;
-					float uu = u0 + (u1 - u0) * p - TileSize::texNudge;
-					float xx = r * p + TileSize::reciprocal;
-					t.vertexUV(xx, 1.0, 0.0f - dd, uu, v0);
-					t.vertexUV(xx, 1.0, 0.0, uu, v0);
-					t.vertexUV(xx, 0.0, 0.0, uu, v1);
-					t.vertexUV(xx, 0.0, 0.0f - dd, uu, v1);
-				}
-				t.end();
-	
-				t.begin();
-				t.normal(0.0f, 1.0f, 0.0f);
-				for (int_t i = 0; i < TileSize::size; i++)
-				{
-					float p = i / TileSize::sizeFloat;
-					float vv = v1 + (v0 - v1) * p - TileSize::texNudge;
-					float yy = r * p + TileSize::reciprocal;
-					t.vertexUV(0.0, yy, 0.0, u0, vv);
-					t.vertexUV(r, yy, 0.0, u1, vv);
-					t.vertexUV(r, yy, 0.0f - dd, u1, vv);
-					t.vertexUV(0.0, yy, 0.0f - dd, u0, vv);
-				}
-				t.end();
-	
-				t.begin();
-				t.normal(0.0f, -1.0f, 0.0f);
-				for (int_t i = 0; i < TileSize::size; i++)
-				{
-					float p = i / TileSize::sizeFloat;
-					float vv = v1 + (v0 - v1) * p - TileSize::texNudge;
-					float yy = r * p;
-					t.vertexUV(r, yy, 0.0, u1, vv);
-					t.vertexUV(0.0, yy, 0.0, u0, vv);
-					t.vertexUV(0.0, yy, 0.0f - dd, u0, vv);
-					t.vertexUV(r, yy, 0.0f - dd, u1, vv);
-				}
-				t.end();
-			};
+			auto drawQuad = [&](float u0, float u1, float v0, float v1) { drawExtruded(u0, u1, v0, v1, dd); };
 			auto drawIcon = [&](int_t icon) {
 				float u1 = (icon % 16 * TileSize::size + 0.0f) / TileSize::size16;
 				float u0 = (icon % 16 * TileSize::size + TileSize::sizeMinus0_01) / TileSize::size16;
@@ -555,7 +564,7 @@ void ItemInHandRenderer::renderFire(float a)
 		glPushMatrix();
 		int_t tex = Tile::fire.tex + i * 16;
 		int_t tx = (tex & 15) << 4;
-		int_t ty = tex & 240;
+		int_t ty = tex & ~15;
 		float u0 = tx / 256.0f;
 		float u1 = (tx + 15.99f) / 256.0f;
 		float v0 = ty / 256.0f;

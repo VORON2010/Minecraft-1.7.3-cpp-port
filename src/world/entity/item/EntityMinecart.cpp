@@ -629,7 +629,7 @@ bool EntityMinecart::canUse(Player &player) const
 
 jstring EntityMinecart::getName() const
 {
-	return u"Minecart";
+	return u"container.minecart";
 }
 
 void EntityMinecart::addAdditionalSaveData(CompoundTag &tag)

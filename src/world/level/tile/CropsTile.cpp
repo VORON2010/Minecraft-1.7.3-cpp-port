@@ -1,8 +1,6 @@
 #include "world/level/tile/CropsTile.h"
 
-#include <memory>
-
-#include "world/entity/item/EntityItem.h"
+#include "util/Mth.h"
 #include "world/item/Item.h"
 #include "world/item/ItemInstance.h"
 #include "world/item/Items.h"
@@ -15,13 +13,14 @@ namespace
 
 CropsTile::CropsTile(int_t id, int_t tex) : FlowerTile(id, tex)
 {
+	setTicking(true);
 	setShape(0.0f, 0.0f, 0.0f, 1.0f, 0.25f, 1.0f);
 }
 
 int_t CropsTile::getTexture(Facing face, int_t data)
 {
 	(void)face;
-	if (data < 0)
+	if (data < 0 || data > 7)
 		data = 7;
 	return tex + data;
 }
@@ -39,29 +38,47 @@ void CropsTile::tick(Level &level, int_t x, int_t y, int_t z, Random &random)
 		return;
 
 	float growthSpeed = getGrowthSpeed(level, x, y, z);
-	int_t growthDelay = static_cast<int_t>(100.0f / growthSpeed);
-	if (growthDelay < 1)
-		growthDelay = 1;
-	if (random.nextInt(growthDelay) == 0)
+	if (random.nextInt(static_cast<int_t>(25.0f / growthSpeed) + 1) == 0)
 		level.setData(x, y, z, data + 1);
+}
+
+void CropsTile::growFully(Level &level, int_t x, int_t y, int_t z)
+{
+	int_t data = level.getData(x, y, z) + Mth::nextInt(level.random, 2, 5);
+	if (data > 7)
+		data = 7;
+	level.setData(x, y, z, data);
+}
+
+int_t CropsTile::getSeedItem() const
+{
+	return Items::seeds->getShiftedIndex();
+}
+
+int_t CropsTile::getPlantItem() const
+{
+	return Items::wheat->getShiftedIndex();
 }
 
 int_t CropsTile::getResource(int_t data, Random &random)
 {
 	(void)random;
-	return data == 7 ? Items::wheat->getShiftedIndex() : -1;
+	return data == 7 ? getPlantItem() : getSeedItem();
 }
 
-void CropsTile::spawnResources(Level &level, int_t x, int_t y, int_t z, int_t data, float chance)
+void CropsTile::spawnResourcesBonus(Level &level, int_t x, int_t y, int_t z, int_t data, float chance, int_t bonus)
 {
-	Tile::spawnResources(level, x, y, z, data, chance);
+	Tile::spawnResourcesBonus(level, x, y, z, data, chance, 0);
 	if (level.isOnline)
 		return;
-
-	for (int_t i = 0; i < 3; ++i)
+	if (data >= 7)
 	{
-		if (level.random.nextInt(15) <= data)
-			spawnSeed(level, x, y, z);
+		int_t count = 3 + bonus;
+		for (int_t i = 0; i < count; ++i)
+		{
+			if (level.random.nextInt(15) <= data)
+				popResource(level, x, y, z, ItemInstance(getSeedItem(), 1, 0));
+		}
 	}
 }
 
@@ -108,14 +125,57 @@ float CropsTile::getGrowthSpeed(Level &level, int_t x, int_t y, int_t z)
 	return growthSpeed;
 }
 
-void CropsTile::spawnSeed(Level &level, int_t x, int_t y, int_t z)
+// carrots_0..3 sit in 200-203 (1.4.7 layout)
+int_t CarrotTile::getTexture(Facing face, int_t data)
 {
-	float spread = 0.7f;
-	float xo = level.random.nextFloat() * spread + (1.0f - spread) * 0.5f;
-	float yo = level.random.nextFloat() * spread + (1.0f - spread) * 0.5f;
-	float zo = level.random.nextFloat() * spread + (1.0f - spread) * 0.5f;
-	ItemInstance stack(Items::seeds->getShiftedIndex(), 1, 0);
-	auto entity = std::make_shared<EntityItem>(level, x + xo, y + yo, z + zo, stack);
-	entity->throwTime = 10;
-	level.addEntity(entity);
+	(void)face;
+	if (data < 7)
+	{
+		if (data == 6)
+			data = 5;
+		return tex + (data >> 1);
+	}
+	return tex + 3;
+}
+
+int_t CarrotTile::getSeedItem() const
+{
+	return Items::carrot->getShiftedIndex();
+}
+
+int_t CarrotTile::getPlantItem() const
+{
+	return Items::carrot->getShiftedIndex();
+}
+
+// the first three stages look like carrots, potatoes_3 is in 204
+int_t PotatoTile::getTexture(Facing face, int_t data)
+{
+	(void)face;
+	if (data < 7)
+	{
+		if (data == 6)
+			data = 5;
+		return tex + (data >> 1);
+	}
+	return tex + 4;
+}
+
+int_t PotatoTile::getSeedItem() const
+{
+	return Items::potato->getShiftedIndex();
+}
+
+int_t PotatoTile::getPlantItem() const
+{
+	return Items::potato->getShiftedIndex();
+}
+
+void PotatoTile::spawnResourcesBonus(Level &level, int_t x, int_t y, int_t z, int_t data, float chance, int_t bonus)
+{
+	CropsTile::spawnResourcesBonus(level, x, y, z, data, chance, bonus);
+	if (level.isOnline)
+		return;
+	if (data >= 7 && level.random.nextInt(50) == 0)
+		popResource(level, x, y, z, ItemInstance(Items::poisonousPotato->getShiftedIndex(), 1, 0));
 }

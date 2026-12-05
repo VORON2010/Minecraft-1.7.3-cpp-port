@@ -1,6 +1,11 @@
+#include "client/gui/BookEditScreen.h"
+#include "world/item/Items.h"
+#include "world/item/Item.h"
 #include "client/gui/BrewingStandScreen.h"
 #include "client/gui/RepairScreen.h"
 #include "client/gui/MerchantScreen.h"
+#include "client/gui/BeaconScreen.h"
+#include "world/inventory/BeaconMenu.h"
 #include "world/inventory/MerchantMenu.h"
 #include "world/inventory/ContainerRepair.h"
 #include "client/gui/EnchantmentScreen.h"
@@ -290,6 +295,21 @@ void LocalPlayer::startRepairing(int_t x, int_t y, int_t z)
 	auto menu = std::make_shared<ContainerRepair>(inventory, level, x, y, z, *this);
 	craftingInventory = menu;
 	minecraft.setScreen(Util::make_shared<RepairScreen>(minecraft, menu));
+	craftingInventory = std::move(menu);
+}
+
+void LocalPlayer::openEditBookScreen(const ItemInstance &book)
+{
+	bool writable = Items::writingBook != nullptr && book.itemID == Items::writingBook->getShiftedIndex();
+	if (writable || (Items::writtenBook != nullptr && book.itemID == Items::writtenBook->getShiftedIndex()))
+		minecraft.setScreen(Util::make_shared<BookEditScreen>(minecraft, *this, book, writable));
+}
+
+void LocalPlayer::startBeacon(std::shared_ptr<BeaconTileEntity> beacon)
+{
+	auto menu = std::make_shared<BeaconMenu>(inventory, beacon);
+	craftingInventory = menu;
+	minecraft.setScreen(Util::make_shared<BeaconScreen>(minecraft, menu));
 	craftingInventory = std::move(menu);
 }
 

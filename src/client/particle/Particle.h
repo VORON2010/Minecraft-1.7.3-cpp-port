@@ -27,6 +27,7 @@ protected:
 	float rCol = 1.0f;
 	float gCol = 1.0f;
 	float bCol = 1.0f;
+	float alpha = 1.0f;
 
 public:
 	Particle(Level &level, double x, double y, double z, double xa, double ya, double za);
@@ -37,6 +38,7 @@ public:
 	Particle &scale(float scale);
 	void setColor(float r, float g, float b) { rCol = r; gCol = g; bCol = b; }
 	void setTex(int_t tex) { this->tex = tex; }
+	void setAlpha(float value) { alpha = value; }
 	void multiplyColor(float r, float g, float b) { rCol *= r; gCol *= g; bCol *= b; }
 
 	virtual void tick() override;

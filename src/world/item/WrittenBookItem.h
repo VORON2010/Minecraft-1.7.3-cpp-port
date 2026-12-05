@@ -7,6 +7,7 @@ class WritableBookItem : public Item
 {
 public:
 	using Item::Item;
+	void use(ItemInstance &stack, Level &level, Player &player) const override;
 };
 
 class WrittenBookItem : public Item
@@ -16,4 +17,5 @@ public:
 	bool isFoil(const ItemInstance &stack) const override { (void)stack; return true; }
 	jstring getHoverName(const ItemInstance &stack) const override;
 	void appendHoverText(const ItemInstance &stack, std::vector<jstring> &lines) const override;
+	void use(ItemInstance &stack, Level &level, Player &player) const override;
 };

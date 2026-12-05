@@ -25,6 +25,9 @@
 #include "world/item/ItemFood.h"
 #include "world/entity/effect/MobEffect.h"
 #include "world/item/ItemSlab.h"
+#include "world/item/ItemSeedFood.h"
+#include "world/item/CarrotOnAStickItem.h"
+#include "world/level/tile/SlabTile.h"
 #include "world/item/ItemDye.h"
 #include "world/item/ItemDoor.h"
 #include "world/item/ItemFlintAndSteel.h"
@@ -54,6 +57,9 @@
 #include "world/level/tile/TreeTile.h"
 #include "world/level/tile/LeafTile.h"
 #include "world/level/tile/ClothTile.h"
+#include "world/item/SkullItem.h"
+#include "world/item/ItemFrameItem.h"
+#include "world/item/FireworksItems.h"
 
 namespace Items
 {
@@ -138,6 +144,19 @@ namespace Items
 	Item *writingBook = nullptr;
 	Item *writtenBook = nullptr;
 	Item *emerald = nullptr;
+	Item *flowerPot = nullptr;
+	Item *carrot = nullptr;
+	Item *potato = nullptr;
+	Item *bakedPotato = nullptr;
+	Item *poisonousPotato = nullptr;
+	Item *goldenCarrot = nullptr;
+	Item *carrotOnAStick = nullptr;
+	Item *netherStar = nullptr;
+	Item *skull = nullptr;
+	Item *pumpkinPie = nullptr;
+	Item *itemFrame = nullptr;
+	Item *fireworks = nullptr;
+	Item *fireworksCharge = nullptr;
 	Item *recordHorror = nullptr;
 	Item *recordChirp = nullptr;
 	Item *recordMail = nullptr;
@@ -402,9 +421,9 @@ namespace Items
 		painting = new ItemPainting(65);
 		painting->setIconIndex(26).setDescriptionId(u"item.painting");
 
-		appleGold = new ItemFood(66, 4, 1.2f, false);
+		appleGold = new GoldenAppleItem(66, 4, 1.2f, false);
 		appleGold->setIconIndex(11).setDescriptionId(u"item.appleGold");
-		static_cast<ItemFood *>(appleGold)->setAlwaysEdible();
+		static_cast<ItemFood *>(appleGold)->setAlwaysEdible().setEffect(MobEffect::regeneration.id, 5, 0, 1.0f);
 
 		// 1.5.2 ids: melon 360, pumpkin seeds 361, melon seeds 362
 		melon = new ItemFood(104, 2, 0.3f, false);
@@ -463,6 +482,37 @@ namespace Items
 		writtenBook->setIconIndex(188).setMaxStackSize(1).setDescriptionId(u"item.writtenBook");
 		emerald = new Item(132);
 		emerald->setIconIndex(186).setDescriptionId(u"item.emerald");
+
+		// 1.5.2 390-400, icons from the 1.4.7 layout
+		flowerPot = new TilePlanterItem(134, 140);
+		flowerPot->setIconIndex(13 + 11 * 16).setDescriptionId(u"item.flowerPot");
+		carrot = new ItemSeedFood(135, 4, 0.6f, 141, 60);
+		carrot->setIconIndex(8 + 7 * 16).setDescriptionId(u"item.carrots");
+		potato = new ItemSeedFood(136, 1, 0.3f, 142, 60);
+		potato->setIconIndex(7 + 7 * 16).setDescriptionId(u"item.potato");
+		bakedPotato = new ItemFood(137, 6, 0.6f, false);
+		bakedPotato->setIconIndex(6 + 7 * 16).setDescriptionId(u"item.potatoBaked");
+		poisonousPotato = new ItemFood(138, 2, 0.3f, false);
+		static_cast<ItemFood *>(poisonousPotato)->setEffect(MobEffect::poison.id, 5, 0, 0.6f);
+		poisonousPotato->setIconIndex(6 + 8 * 16).setDescriptionId(u"item.potatoPoisonous");
+		goldenCarrot = new ItemFood(140, 6, 1.2f, false);
+		goldenCarrot->setIconIndex(6 + 9 * 16).setDescriptionId(u"item.carrotGolden");
+		goldenCarrot->setPotionBrewingFormula(PotionBrewing::GOLDEN_CARROT);
+		carrotOnAStick = new CarrotOnAStickItem(142);
+		carrotOnAStick->setIconIndex(6 + 6 * 16).setDescriptionId(u"item.carrotOnAStick");
+		skull = new SkullItem(141);
+		skull->setDescriptionId(u"item.skull");
+		netherStar = new Item(143);
+		netherStar->setIconIndex(9 + 11 * 16).setDescriptionId(u"item.netherStar");
+		pumpkinPie = new ItemFood(144, 8, 0.3f, false);
+		pumpkinPie->setIconIndex(8 + 9 * 16).setDescriptionId(u"item.pumpkinPie");
+		// 1.5.2: item frame and fireworks
+		itemFrame = new ItemFrameItem(133);
+		itemFrame->setIconIndex(14 + 12 * 16).setDescriptionId(u"item.frame");
+		fireworks = new FireworksItem(145);
+		fireworks->setIconIndex(9 + 12 * 16).setDescriptionId(u"item.fireworks");
+		fireworksCharge = new FireworksChargeItem(146);
+		fireworksCharge->setIconIndex(10 + 12 * 16).setDescriptionId(u"item.fireworksCharge");
 
 		enchantedBook = new EnchantedBookItem(147);
 		enchantedBook->setIconIndex(207).setMaxStackSize(1).setDescriptionId(u"item.enchantedBook");
@@ -651,7 +701,8 @@ namespace Items
 		sign = new ItemSign(67);
 		sign->setIconIndex(42).setDescriptionId(u"item.sign");
 
-		new ItemSlab(44 - 256);
+		new ItemSlab(44 - 256, Tile::slabSingle, Tile::slabDouble);
+		new ItemSlab(126 - 256, Tile::woodSlab, Tile::woodSlabDouble);
 	}
 }
 

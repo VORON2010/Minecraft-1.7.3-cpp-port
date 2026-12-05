@@ -82,6 +82,12 @@ Material &Material::circuits()
 	return material;
 }
 
+Material &Material::redstoneLamp()
+{
+	static Material material = Material().setMapColor(MapColor::airColor);
+	return material;
+}
+
 bool Material::isLiquid() const
 {
 	return false;

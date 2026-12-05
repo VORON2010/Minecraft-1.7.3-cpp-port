@@ -242,6 +242,23 @@ void EntityArrow::tick()
 	zd *= drag;
 	yd -= gravity;
 	setPos(x, y, z);
+
+	// 1.5.2 ArrowEntity.tick ends with checkBlockCollisions, so a flying arrow presses a wooden button
+	int_t x0 = Mth::floor(bb.x0 + 0.001);
+	int_t y0 = Mth::floor(bb.y0 + 0.001);
+	int_t z0 = Mth::floor(bb.z0 + 0.001);
+	int_t x1 = Mth::floor(bb.x1 - 0.001);
+	int_t y1 = Mth::floor(bb.y1 - 0.001);
+	int_t z1 = Mth::floor(bb.z1 - 0.001);
+	if (level.hasChunksAt(x0, y0, z0, x1, y1, z1))
+		for (int_t tx = x0; tx <= x1; ++tx)
+			for (int_t ty = y0; ty <= y1; ++ty)
+				for (int_t tz = z0; tz <= z1; ++tz)
+				{
+					int_t tile = level.getTile(tx, ty, tz);
+					if (tile > 0)
+						Tile::tiles[tile]->entityInside(level, tx, ty, tz, *this);
+				}
 }
 
 void EntityArrow::playerTouch(Player &player)

@@ -7,10 +7,14 @@ class Font;
 class Textures;
 class ItemInstance;
 
+class EntityItem;
+
 class ItemRenderer : public EntityRenderer
 {
 public:
 	bool renderWithColor = true;
+	// 1.5.2: set by the item frame, keeps the item still and facing out
+	static bool forceRotation;
 
 	ItemRenderer(EntityRenderDispatcher &entityRenderDispatcher);
 
@@ -23,5 +27,6 @@ private:
 	Random random;
 
 	void blit(int_t x, int_t y, int_t sx, int_t sy, int_t w, int_t h);
+	void renderSprite(EntityItem &itemEntity, int_t icon, int_t count, float a, float r, float g, float b);
 	void renderGuiFoil(Textures &textures, int_t x, int_t y);
 };

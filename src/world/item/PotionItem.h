@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include "world/item/ItemInstance.h"
 #include <vector>
 
 #include "world/item/Item.h"
@@ -65,5 +66,7 @@ class EnchantedBookItem : public Item
 public:
 	using Item::Item;
 	bool isFoil(const ItemInstance &stack) const override { (void)stack; return true; }
+	int_t getRarity(const ItemInstance &stack) const override { return !stack.storedEnchantments.empty() ? 14 : Item::getRarity(stack); }
+	void appendHoverText(const ItemInstance &stack, std::vector<jstring> &lines) const override;
 	static void addEnchantment(ItemInstance &stack, int_t id, int_t level);
 };

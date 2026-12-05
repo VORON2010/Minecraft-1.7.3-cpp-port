@@ -110,6 +110,17 @@ void Mob::baseTick()
 
 	Entity::baseTick();
 
+	// 1.5.2 baseTick: the attacker is forgotten after 100 ticks or when it dies
+	if (std::shared_ptr<Mob> attacker = lastHurtByMob.lock())
+	{
+		if (!attacker->isAlive())
+			setLastHurtByMob(nullptr);
+		else if (lastHurtByMobTime > 0)
+			--lastHurtByMobTime;
+		else
+			setLastHurtByMob(nullptr);
+	}
+
 	if (random.nextInt(1000) < ambientSoundTime++)
 	{
 		const jstring &ambientSound = getAmbientSound();
@@ -374,6 +385,12 @@ bool Mob::hurt(Entity *source, int_t dmg)
 	}
 
 	hurtDir = 0.0f;
+	// 1.5.2 damage(): remember who hit us, panic and revenge goals read it
+	if (source != nullptr)
+	{
+		if (auto attacker = std::dynamic_pointer_cast<Mob>(level.getEntityRef(*source)))
+			setLastHurtByMob(attacker);
+	}
 	if (source != nullptr && source->isPlayer())
 		lastHurtByPlayerTime = 60;
 	if (playEffects)
@@ -647,6 +664,7 @@ void Mob::addAdditionalSaveData(CompoundTag &tag)
 			effectTag->putByte(u"Id", static_cast<byte_t>(entry.second.getId()));
 			effectTag->putByte(u"Amplifier", static_cast<byte_t>(entry.second.getAmplifier()));
 			effectTag->putInt(u"Duration", entry.second.getDuration());
+			effectTag->putBoolean(u"Ambient", entry.second.isAmbient());
 			list->add(effectTag);
 		}
 		tag.put(u"ActiveEffects", list);
@@ -672,7 +690,7 @@ void Mob::readAdditionalSaveData(CompoundTag &tag)
 			int_t id = effectTag->getByte(u"Id");
 			if (id <= 0 || id >= 32 || MobEffect::effects[id] == nullptr)
 				continue;
-			activeEffects[id] = MobEffectInstance(id, effectTag->getInt(u"Duration"), effectTag->getByte(u"Amplifier"));
+			activeEffects[id] = MobEffectInstance(id, effectTag->getInt(u"Duration"), effectTag->getByte(u"Amplifier"), effectTag->getBoolean(u"Ambient"));
 		}
 		effectsDirty = true;
 	}
@@ -1018,9 +1036,15 @@ void Mob::tickEffects()
 		if (activeEffects.empty())
 		{
 			effectColor = 0;
+			effectsAmbient = false;
+			setInvisible(false);
 		}
 		else
 		{
+			effectsAmbient = true;
+			for (const auto &entry : activeEffects)
+				effectsAmbient &= entry.second.isAmbient();
+			setInvisible(hasEffect(MobEffect::invisibility));
 			float r = 0.0f, g = 0.0f, b = 0.0f, count = 0.0f;
 			for (const auto &entry : activeEffects)
 			{
@@ -1042,12 +1066,16 @@ void Mob::tickEffects()
 		effectsDirty = false;
 	}
 
-	if (effectColor > 0 && random.nextBoolean())
+	// 1.5.2: fewer swirls around an invisible mob, and fewer still for beacon effects
+	bool swirl = !isInvisible() ? random.nextBoolean() : random.nextInt(15) == 0;
+	if (effectsAmbient)
+		swirl &= random.nextInt(5) == 0;
+	if (effectColor > 0 && swirl)
 	{
 		double r = static_cast<double>((effectColor >> 16) & 0xFF) / 255.0;
 		double g = static_cast<double>((effectColor >> 8) & 0xFF) / 255.0;
 		double b = static_cast<double>(effectColor & 0xFF) / 255.0;
-		level.addParticle(u"mobSpell",
+		level.addParticle(effectsAmbient ? u"mobSpellAmbient" : u"mobSpell",
 			x + (random.nextDouble() - 0.5) * bbWidth,
 			y + random.nextDouble() * bbHeight - heightOffset,
 			z + (random.nextDouble() - 0.5) * bbWidth,
@@ -1147,4 +1175,15 @@ float Mob::getSpeedModifier()
 	if (const MobEffectInstance *slow = getEffect(MobEffect::movementSlowdown))
 		modifier *= 1.0f - 0.15f * static_cast<float>(slow->getAmplifier() + 1);
 	return modifier;
+}
+
+std::shared_ptr<Mob> Mob::getLastHurtByMob() const
+{
+	return lastHurtByMob.lock();
+}
+
+void Mob::setLastHurtByMob(const std::shared_ptr<Mob> &mob)
+{
+	lastHurtByMob = mob;
+	lastHurtByMobTime = mob != nullptr ? 100 : 0;
 }

@@ -34,6 +34,7 @@
 
 #include "util/Memory.h"
 
+class CompoundTag;
 class Explosion;
 class PathEntity;
 
@@ -167,11 +168,16 @@ public:
 	int_t gameType = 0;
 	bool mapFeatures = true;
 	bool hardcore = false;
+	// 1.5.2: тип мира как в level.dat ("default", "flat", "largeBiomes", "default_1_1") и строка настроек плоского мира
+	jstring generatorName = u"default";
+	jstring generatorOptions;
 	struct CreateSettings
 	{
 		int_t gameType = 0;
 		bool mapFeatures = true;
 		bool hardcore = false;
+		jstring generatorName = u"default";
+		jstring generatorOptions;
 	};
 	static CreateSettings nextCreateSettings;
 
@@ -347,6 +353,7 @@ public:
 	void playSoundEffect(double x, double y, double z, const jstring &name, float volume, float pitch);
 	void playRecord(const jstring &name, int_t x, int_t y, int_t z);
 	void addParticle(const jstring &name, double x, double y, double z, double xa, double ya, double za);
+	void addFireworksParticle(double x, double y, double z, double xa, double ya, double za, const CompoundTag *fireworks);
 	void levelEvent(int_t event, int_t x, int_t y, int_t z, int_t data);
 	void levelEvent(Player *player, int_t event, int_t x, int_t y, int_t z, int_t data);
 
@@ -442,6 +449,8 @@ public:
 	void broadcastEntityEvent(std::shared_ptr<Entity> entity, byte_t event);
 
 	bool isBlockNormalCube(int_t x, int_t y, int_t z) override;
+	// 1.5.2 World.isTopSolid: full cubes, upside-down stairs and top slabs, full snow
+	bool isTopSolidBlocking(int_t x, int_t y, int_t z);
 	bool getDirectSignal(int_t x, int_t y, int_t z, int_t dir);
 	bool hasDirectSignal(int_t x, int_t y, int_t z);
 	bool getSignal(int_t x, int_t y, int_t z, int_t dir);

@@ -64,17 +64,60 @@ void MobRenderer::render(Entity &entity, double x, double y, double z, float rot
 	glEnable(GL_ALPHA_TEST);
 
 	prepareModel(mob, wp, ws, a);
-	model->render(wp, ws, bob, headRot - bodyRot, headRotx, scale);
+	// 1.5.2 renderModel: an invisible mob only poses its model (armour still shows)
+	if (!mob.isInvisible())
+		model->render(wp, ws, bob, headRot - bodyRot, headRotx, scale);
+	else
+		model->setupAnim(wp, ws, bob, headRot - bodyRot, headRotx, scale);
 	for (int_t i = 0; i < MAX_ARMOR_LAYERS; i++)
 	{
-		if (prepareArmor(mob, i, a))
+		int_t flags = prepareArmorFlags(mob, i, a);
+		if (flags > 0)
 		{
 			armor->render(wp, ws, bob, headRot - bodyRot, headRotx, scale);
+			if ((flags & 240) == 16)
+			{
+				renderArmorPiece(mob, i, a);
+				armor->render(wp, ws, bob, headRot - bodyRot, headRotx, scale);
+			}
+			if ((flags & 15) == 15)
+			{
+				float time = mob.tickCount + a;
+				bindTexture(u"%blur%/misc/glint.png");
+				glEnable(GL_BLEND);
+				glColor4f(0.5f, 0.5f, 0.5f, 1.0f);
+				glDepthFunc(GL_EQUAL);
+				glDepthMask(GL_FALSE);
+				for (int_t pass = 0; pass < 2; ++pass)
+				{
+					glDisable(GL_LIGHTING);
+					float c = 0.76f;
+					glColor4f(0.5f * c, 0.25f * c, 0.8f * c, 1.0f);
+					glBlendFunc(GL_SRC_COLOR, GL_ONE);
+					glMatrixMode(GL_TEXTURE);
+					glLoadIdentity();
+					float scroll = time * (0.001f + pass * 0.003f) * 20.0f;
+					float s = 0.33333334f;
+					glScalef(s, s, s);
+					glRotatef(30.0f - pass * 60.0f, 0.0f, 0.0f, 1.0f);
+					glTranslatef(0.0f, scroll, 0.0f);
+					glMatrixMode(GL_MODELVIEW);
+					armor->render(wp, ws, bob, headRot - bodyRot, headRotx, scale);
+				}
+				glMatrixMode(GL_TEXTURE);
+				glDepthMask(GL_TRUE);
+				glLoadIdentity();
+				glMatrixMode(GL_MODELVIEW);
+				glEnable(GL_LIGHTING);
+				glDisable(GL_BLEND);
+				glDepthFunc(GL_LEQUAL);
+			}
 			glDisable(GL_BLEND);
 			glEnable(GL_ALPHA_TEST);
 			glColor3f(br, br, br);
 		}
 	}
+	glDepthMask(GL_TRUE);
 
 	glColor3f(br, br, br);
 	additionalRendering(mob, a);

@@ -7,6 +7,9 @@
 #include "client/renderer/entity/EntityRenderDispatcher.h"
 
 #include "client/renderer/entity/ArrowRenderer.h"
+#include "client/renderer/entity/ItemFrameRenderer.h"
+#include "world/entity/item/ItemFrame.h"
+#include "world/entity/item/FireworksRocket.h"
 #include "client/renderer/entity/ThrownItemRenderer.h"
 #include "client/renderer/entity/BoatRenderer.h"
 #include "client/renderer/entity/ChickenRenderer.h"
@@ -387,6 +390,22 @@ void EntityRenderDispatcher::render(Entity &entity, double x, double y, double z
 	if (dynamic_cast<EntityFish *>(&entity) != nullptr)
 	{
 		FishingHookRenderer &renderer = getFishingHookRenderer();
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+
+	// 1.5.2: item frame, firework rocket
+	if (dynamic_cast<ItemFrame *>(&entity) != nullptr)
+	{
+		static ItemFrameRenderer renderer(instance);
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+	if (dynamic_cast<FireworksRocket *>(&entity) != nullptr)
+	{
+		static ThrownItemRenderer renderer(instance, 9 + 12 * 16);
 		renderer.render(entity, x, y, z, rot, a);
 		renderer.postRender(entity, x, y, z, rot, a);
 		return;

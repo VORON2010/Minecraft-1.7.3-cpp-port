@@ -99,7 +99,7 @@ void Particle::render(Tesselator &t, float a, float xa, float ya, float za, floa
 	float z = (float)(zo + (this->z - zo) * a - zOff);
 
 	float br = getBrightness(a);
-	t.color(rCol * br, gCol * br, bCol * br);
+	t.color(rCol * br, gCol * br, bCol * br, alpha);
 
 	
 	t.vertexUV(x - xa * r - xa2 * r, y - ya * r, z - za * r - za2 * r, u1, v1);

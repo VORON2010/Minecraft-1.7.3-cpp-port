@@ -15,6 +15,9 @@
 #define GL_DEPTH_ATTACHMENT 0x8D00
 #define GL_FRAMEBUFFER_COMPLETE 0x8CD5
 #endif
+#ifndef GL_RGBA16UI
+#define GL_RGBA16UI 0x8D76
+#endif
 #ifndef GL_RGBA8UI
 #define GL_RGBA8UI 0x8D7C
 #endif

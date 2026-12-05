@@ -19,7 +19,7 @@ struct BiomeBlockPos
 	bool found = false;
 };
 
-// 1.0 biome source: biomes come from the layer stack, cached per chunk.
+// 1.5.2 biome source: biomes come from the layer stack, cached per chunk; temperature and rain are the biome's own.
 class BiomeSource
 {
 private:
@@ -35,8 +35,6 @@ private:
 
 	std::shared_ptr<Layer> layer;
 	std::shared_ptr<Layer> zoomedLayer;
-	std::shared_ptr<Layer> temperatureLayer;
-	std::shared_ptr<Layer> downfallLayer;
 
 	std::unordered_map<long_t, std::unique_ptr<CacheEntry>> cache;
 	long_t lastCleanup = 0;
