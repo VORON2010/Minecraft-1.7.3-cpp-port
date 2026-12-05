@@ -196,6 +196,9 @@ public:
 	bool isOnline();
 
 	void selectLevel(const jstring &name);
+	/// сцена для проверки графики перед игроком: цветное стекло, металл, бетон, вода
+	void buildTestScene();
+	int_t testSceneTicks = -1;
 	void syncGameModeWithLevel();
 	void selectLevel(const jstring &name, const jstring &levelName, long_t seed);
 

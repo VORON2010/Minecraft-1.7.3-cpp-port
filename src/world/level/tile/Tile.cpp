@@ -76,6 +76,7 @@ StepSoundAnvil Tile::soundAnvilFootstep(u"anvil", 0.3f, 1.0f);
 #include "world/level/tile/GlassTile.h"
 #include "world/level/tile/WebTile.h"
 #include "world/level/tile/ClothTile.h"
+#include "world/level/tile/ColoredTiles.h"
 #include "world/level/tile/ClayTile.h"
 #include "world/level/tile/BookshelfTile.h"
 #include "world/level/tile/SnowBlockTile.h"
@@ -262,6 +263,9 @@ DragonEggTile Tile::dragonEgg = DragonEggTile(122, 167);
 BrewingStandTile Tile::brewingStand = BrewingStandTile(117);
 EnchantmentTableTile Tile::enchantTable = EnchantmentTableTile(116);
 AnvilTile Tile::anvil = AnvilTile(145);
+StainedGlassTile Tile::stainedGlass = StainedGlassTile(241, 180);
+ConcreteTile Tile::concrete = ConcreteTile(251, 181);
+ConcretePowderTile Tile::concretePowder = ConcretePowderTile(252, 19);
 CauldronTile Tile::cauldron = CauldronTile(118);
 void Tile::initTiles()
 {
@@ -323,6 +327,9 @@ void Tile::initTiles()
 
 	sponge.setDestroyTime(0.6f).setSoundType(soundGrassFootstep);
 	glass.setDestroyTime(0.3f).setSoundType(soundGlassFootstep);
+	stainedGlass.setDestroyTime(0.3f).setSoundType(soundGlassFootstep);
+	concrete.setDestroyTime(1.8f).setSoundType(soundStoneFootstep);
+	concretePowder.setDestroyTime(0.5f).setSoundType(soundSandFootstep);
 	lapisBlock.setDestroyTime(3.0f).setExplodeable(5.0f).setSoundType(soundStoneFootstep);
 	cobweb.setDestroyTime(4.0f).setLightBlock(1).setSoundType(soundPowderFootstep);
 	wool.setDestroyTime(0.8f).setSoundType(soundClothFootstep);
@@ -460,6 +467,9 @@ void Tile::initTiles()
 
 	sponge.setDescriptionId(u"tile.sponge");
 	glass.setDescriptionId(u"tile.glass");
+	stainedGlass.setDescriptionId(u"tile.stainedGlass");
+	concrete.setDescriptionId(u"tile.concrete");
+	concretePowder.setDescriptionId(u"tile.concretePowder");
 	lapisBlock.setDescriptionId(u"tile.blockLapis");
 	cobweb.setDescriptionId(u"tile.web");
 	wool.setDescriptionId(u"tile.cloth");

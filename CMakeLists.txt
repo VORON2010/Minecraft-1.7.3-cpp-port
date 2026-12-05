@@ -197,6 +197,11 @@ set(McBetaCpp_SOURCES
 	"src/client/renderer/DistanceChunkSorter.h"
 	"src/client/renderer/GameRenderer.cpp"
 	"src/client/renderer/GameRenderer.h"
+	"src/client/renderer/rt/RayTracer.cpp"
+	"src/client/renderer/rt/RayTracer.h"
+	"src/client/renderer/rt/RtGL.cpp"
+	"src/client/renderer/rt/RtGL.h"
+	"src/client/renderer/rt/RtShaders.h"
 	"src/client/renderer/ItemInHandRenderer.cpp"
 	"src/client/renderer/ItemInHandRenderer.h"
 	"src/client/renderer/MouseFilter.cpp"
@@ -394,6 +399,8 @@ set(McBetaCpp_SOURCES
 	"src/util/GLU.h"
 	"src/util/HttpGet.cpp"
 	"src/util/HttpGet.h"
+	"src/util/MojangSkin.cpp"
+	"src/util/MojangSkin.h"
 	"src/util/Memory.h"
 	"src/util/Mth.cpp"
 	"src/util/Mth.h"
@@ -962,6 +969,8 @@ set(McBetaCpp_SOURCES
 	"src/world/level/tile/BookshelfTile.cpp"
 	"src/world/level/tile/BookshelfTile.h"
 	"src/world/level/tile/ClothTile.cpp"
+	"src/world/level/tile/ColoredTiles.cpp"
+	"src/world/level/tile/ColoredTiles.h"
 	"src/world/level/tile/ClothTile.h"
 	"src/world/level/tile/ClayTile.cpp"
 	"src/world/level/tile/ClayTile.h"
@@ -1213,6 +1222,7 @@ if(WIN32)
 	)
 
 	target_compile_definitions(McBetaCppCore PUBLIC MC_WIN32)
+	target_link_libraries(McBetaCppCore PUBLIC winhttp)
 elseif(APPLE)
 	#message(FATAL_ERROR "MacOS is not supported yet.")
 	target_sources(McBetaCppCore PRIVATE

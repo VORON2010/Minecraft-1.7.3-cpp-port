@@ -9,6 +9,7 @@
 #include "client/renderer/entity/PlayerRenderer.h"
 #include "client/renderer/Tesselator.h"
 #include "client/renderer/texturefx/TileSize.h"
+#include "java/System.h"
 
 #include "util/Mth.h"
 
@@ -124,7 +125,15 @@ namespace HeldItemRenderer
 			float tg = static_cast<float>((tileColor >> 8) & 255) / 255.0f;
 			float tb = static_cast<float>(tileColor & 255) / 255.0f;
 			glColor4f(tr * brightness, tg * brightness, tb * brightness, 1.0f);
+			bool translucent = tile->getRenderLayer() == 1;
+			if (translucent)
+			{
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			}
 			tileRenderer.renderTile(*tile, item.getAuxValue());
+			if (translucent)
+				glDisable(GL_BLEND);
 			glDisable(GL_COLOR_MATERIAL);
 			glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 			renderedAsBlock = true;
@@ -150,11 +159,7 @@ namespace HeldItemRenderer
 			glTranslatef(-0.9375f, -0.0625f, 0.0f);
 			float dd = 0.0625f;
 
-			auto drawIcon = [&](int_t icon) {
-				float u1 = (icon % 16 * TileSize::size + 0.0f) / TileSize::size16;
-				float u0 = (icon % 16 * TileSize::size + TileSize::sizeMinus0_01) / TileSize::size16;
-				float v0 = (icon / 16 * TileSize::size + 0.0f) / TileSize::size16;
-				float v1 = (icon / 16 * TileSize::size + TileSize::sizeMinus0_01) / TileSize::size16;
+			auto drawQuad = [&](float u0, float u1, float v0, float v1) {
 				t.begin();
 				t.normal(0.0f, 0.0f, 1.0f);
 				t.vertexUV(0.0, 0.0, 0.0, u0, v1);
@@ -227,6 +232,13 @@ namespace HeldItemRenderer
 				}
 				t.end();
 			};
+			auto drawIcon = [&](int_t icon) {
+				float u1 = (icon % 16 * TileSize::size + 0.0f) / TileSize::size16;
+				float u0 = (icon % 16 * TileSize::size + TileSize::sizeMinus0_01) / TileSize::size16;
+				float v0 = (icon / 16 * TileSize::size + 0.0f) / TileSize::size16;
+				float v1 = (icon / 16 * TileSize::size + TileSize::sizeMinus0_01) / TileSize::size16;
+				drawQuad(u0, u1, v0, v1);
+			};
 			int_t icon = iconOverride >= 0 ? iconOverride : item.getIcon();
 			if (item.getItem() != nullptr && item.getItem()->hasMultipleLayers())
 			{
@@ -244,6 +256,36 @@ namespace HeldItemRenderer
 			}
 			else
 				drawIcon(icon);
+
+			// 1.5.2 HeldItemRenderer: enchanted items get two scrolling glint layers over the same shape
+			if (item.isFoil())
+			{
+				glDepthFunc(GL_EQUAL);
+				glDisable(GL_LIGHTING);
+				glBindTexture(GL_TEXTURE_2D, textures.loadTexture(u"%blur%/misc/glint.png"));
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_SRC_COLOR, GL_ONE);
+				float c = 0.76f;
+				glColor4f(0.5f * c, 0.25f * c, 0.8f * c, 1.0f);
+				glMatrixMode(GL_TEXTURE);
+				float gs = 0.125f;
+				for (int_t layer = 0; layer < 2; ++layer)
+				{
+					glPushMatrix();
+					glScalef(gs, gs, gs);
+					long_t period = layer == 0 ? 3000 : 4873;
+					float shift = static_cast<float>(System::currentTimeMillis() % period) / static_cast<float>(period) * 8.0f;
+					glTranslatef(layer == 0 ? shift : -shift, 0.0f, 0.0f);
+					glRotatef(layer == 0 ? -50.0f : 10.0f, 0.0f, 0.0f, 1.0f);
+					drawQuad(0.0f, 1.0f, 0.0f, 1.0f);
+					glPopMatrix();
+				}
+				glMatrixMode(GL_MODELVIEW);
+				glDisable(GL_BLEND);
+				glEnable(GL_LIGHTING);
+				glDepthFunc(GL_LEQUAL);
+				glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+			}
 			glDisable(GL_RESCALE_NORMAL);
 		}
 	}

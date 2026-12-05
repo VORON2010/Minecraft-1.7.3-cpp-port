@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "pc/OpenGL.h"
 #include "Minecraft.h"
 
@@ -103,7 +104,7 @@ void Minecraft::init(std::shared_ptr<File> directory)
 
 	lwjgl::Display::setTitle(VERSION_STRING);
 
-	lwjgl::Display::create(unattended);
+	lwjgl::Display::create(unattended || std::getenv("B173_HIDDEN") != nullptr);
 
 	workingDirectory = directory != nullptr ? std::move(directory) : getWorkingDirectory();
 
@@ -155,7 +156,18 @@ void Minecraft::init(std::shared_ptr<File> directory)
 	}
 	if (!unattended)
 	{
-		if (serverHost.empty())
+		const char *autoWorld = std::getenv("B173_WORLD");
+		if (autoWorld != nullptr && *autoWorld != '\0')
+		{
+			jstring name = String::fromUTF8(autoWorld);
+			gameMode = Util::make_shared<CreativeMode>(*this);
+			selectLevel(name, name, 1234567L);
+			const char *autoTime = std::getenv("B173_TIME");
+			if (level != nullptr && autoTime != nullptr)
+				level->setTime(std::atoll(autoTime));
+			testSceneTicks = std::getenv("B173_SCENE") != nullptr ? 40 : -1;
+		}
+		else if (serverHost.empty())
 			setScreen(Util::make_shared<TitleScreen>(*this));
 		else
 			setScreen(Util::make_shared<ConnectingScreen>(*this, serverHost, serverPort));
@@ -892,6 +904,13 @@ void Minecraft::resize(int_t w, int_t h)
 
 void Minecraft::screenshotListener()
 {
+	const char *autoShot = std::getenv("B173_SHOT");
+	if (autoShot != nullptr && level != nullptr && ticks >= std::atoi(autoShot))
+	{
+		std::cerr << "[shot] " << String::toUTF8(ScreenShotHelper::saveScreenshot(*getWorkingDirectory(), width, height)) << std::endl;
+		running = false;
+		return;
+	}
 	if (lwjgl::Keyboard::isKeyDown(lwjgl::Keyboard::KEY_F2))
 	{
 		if (!isTakingScreenshot)
@@ -929,6 +948,103 @@ void Minecraft::handleGrabTexture()
 void Minecraft::tick()
 {
 	auto keepLevelAlive = this->level;
+	if (std::getenv("B173_TRACE") != nullptr && level != nullptr && player != nullptr)
+	{
+		// проверка без окна в фокусе: пауза не нужна
+		if (std::dynamic_pointer_cast<PauseScreen>(screen) != nullptr)
+			setScreen(nullptr);
+		const char *view = std::getenv("B173_VIEW");
+		if (view != nullptr && ticks < 5)
+		{
+			int v = 0, real = 0;
+			std::sscanf(view, "%d:%d", &v, &real);
+			if (v > 4)
+			{
+				options.renderChunks = v;
+				options.testRealChunks = real;
+			}
+			else
+				options.setLegacyViewDistance(v);
+		}
+		if (std::getenv("B173_NORT") != nullptr)
+			options.rayTracing = false;
+		const char *look = std::getenv("B173_LOOK");
+		if (look != nullptr)
+		{
+			float yaw = 0.0f, pitch = 0.0f;
+			if (sscanf_s(look, "%f,%f", &yaw, &pitch) == 2)
+			{
+				player->yRot = player->yRotO = yaw;
+				player->xRot = player->xRotO = pitch;
+			}
+		}
+		if (std::getenv("B173_RAIN") != nullptr)
+		{
+			level->setWeather(true, false);
+			level->setRainStrength(1.0f);
+		}
+		// B173_CMD="тик:команда|тик:команда" - команды чата в заданные тики
+		if (const char *cmds = std::getenv("B173_CMD"))
+		{
+			std::string all = cmds;
+			size_t pos = 0;
+			while (pos <= all.size())
+			{
+				size_t end = all.find('|', pos);
+				std::string one = all.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+				size_t colon = one.find(':');
+				if (colon != std::string::npos && std::atoi(one.substr(0, colon).c_str()) == ticks)
+					SPCCommand::execute(*this, String::fromUTF8(one.substr(colon + 1)));
+				if (end == std::string::npos)
+					break;
+				pos = end + 1;
+			}
+		}
+		// B173_GOTO="тик,x,y,z" - с этого тика игрок висит в точке (для снимков с высоты)
+		if (const char *go = std::getenv("B173_GOTO"))
+		{
+			int t = 0;
+			double gx = 0, gy = 0, gz = 0;
+			if (sscanf_s(go, "%d,%lf,%lf,%lf", &t, &gx, &gy, &gz) == 4 && ticks >= t)
+			{
+				player->abilities.flying = true;
+				player->setPos(gx, gy, gz);
+				player->xd = player->yd = player->zd = 0.0;
+			}
+		}
+		const char *dim = std::getenv("B173_DIM");
+		if (dim != nullptr && ticks == 100)
+			pendingDimension = std::atoi(dim);
+		if (ticks % 100 == 0)
+		{
+			int_t pigmen = 0, ghasts = 0;
+			for (const auto &e : level->entities)
+			{
+				std::string n = typeid(*e).name();
+				pigmen += n.find("PigZombie") != std::string::npos;
+				ghasts += n.find("Ghast") != std::string::npos;
+			}
+			std::cerr << "[trace] tick " << ticks << " dim " << level->dimension->id << " players " << level->players.size()
+				<< " entities " << level->entities.size() << " pigmen " << pigmen << " ghasts " << ghasts
+				<< " pos " << player->x << " " << player->y << " " << player->z << " difficulty " << level->difficulty << " | " << String::toUTF8(fpsString) << std::endl;
+		}
+	}
+
+	if (testSceneTicks > 0 && level != nullptr && player != nullptr && --testSceneTicks == 0)
+	{
+		buildTestScene();
+		const char *autoScreen = std::getenv("B173_OPEN");
+		if (autoScreen != nullptr && std::string(autoScreen) == "inv")
+			setScreen(Util::make_shared<InventoryScreen>(*this));
+		else if (autoScreen != nullptr && std::string(autoScreen).rfind("creative:", 0) == 0)
+		{
+			int_t tab = 0;
+			float scroll = 0.0f;
+			std::sscanf(autoScreen + 9, "%d:%f", &tab, &scroll);
+			CreativeInventoryScreen::preselect(tab, scroll);
+			setScreen(Util::make_shared<CreativeInventoryScreen>(*this));
+		}
+	}
 
 	if (horrorActive)
 	{
@@ -1113,7 +1229,7 @@ void Minecraft::tick()
 						SPCCommand::addMessage(options.showRecipeButton ? u"[Debug]: Recipe button: shown" : u"[Debug]: Recipe button: hidden");
 					}
 					if (lwjgl::Keyboard::getEventKey() == lwjgl::Keyboard::KEY_F5)
-						options.thirdPersonView = (options.thirdPersonView + 1) % 2;
+						options.thirdPersonView = (options.thirdPersonView + 1) % 3;
 					if (lwjgl::Keyboard::getEventKey() == lwjgl::Keyboard::KEY_F8)
 						options.smoothCamera = !options.smoothCamera;
 					if (lwjgl::Keyboard::getEventKey() == options.keyDrop.key && player != nullptr)
@@ -1626,4 +1742,48 @@ void Minecraft::syncGameModeWithLevel()
 		gameMode->initPlayer(player);
 	}
 	gameMode->adjustPlayer(player);
+}
+
+void Minecraft::buildTestScene()
+{
+	int_t px = Mth::floor(player->x);
+	int_t pz = Mth::floor(player->z);
+	int_t y0 = Mth::floor(player->y - player->heightOffset) - 1;
+	for (int_t x = px - 7; x <= px + 7; x++)
+		for (int_t z = pz + 2; z <= pz + 13; z++)
+		{
+			for (int_t y = y0 + 1; y <= y0 + 7; y++)
+				level->setTile(x, y, z, 0);
+			level->setTileAndData(x, y0, z, 251, (x - px + 7) & 15);
+			level->setTile(x, y0 - 1, z, 1);
+		}
+	for (int_t x = px + 1; x <= px + 5; x++)
+		for (int_t z = pz + 3; z <= pz + 11; z++)
+		{
+			level->setTile(x, y0 - 3, z, 12);
+			for (int_t y = y0 - 2; y <= y0; y++)
+				level->setTile(x, y, z, 9);
+		}
+	const int_t shiny[] = { 42, 41, 57, 22 };
+	for (int_t i = 0; i < 4; i++)
+		level->setTile(px - 5 + i, y0 + 1, pz + 6, shiny[i]);
+	for (int_t x = px - 7; x <= px + 7; x++)
+		for (int_t y = y0 + 1; y <= y0 + 4; y++)
+			level->setTileAndData(x, y, pz + 12, 241, (x - px + 7) & 15);
+	for (int_t x = px - 7; x <= px - 1; x++)
+		for (int_t z = pz + 2; z <= pz + 9; z++)
+			level->setTileAndData(x, y0 + 5, z, 241, 13);
+	level->setTileAndData(px - 3, y0 + 1, pz + 4, 50, 5);
+	level->setTileAndData(px + 3, y0 + 1, pz + 4, 76, 5);
+	level->setTileAndData(px + 3, y0 + 3, pz + 7, 252, 14);
+	level->setTileAndData(px + 6, y0 + 1, pz + 6, 252, 4);
+	player->yRot = 0.0f;
+	player->xRot = 20.0f;
+	player->inventory.mainInventory[0] = ItemInstance(241, 64, 5);
+	player->inventory.mainInventory[1] = ItemInstance(251, 64, 14);
+	player->inventory.currentItem = 0;
+	player->yRotO = player->yRot;
+	player->xRotO = player->xRot;
+	if (std::getenv("B173_SWIM") != nullptr)
+		player->moveTo(px + 3.5, y0 - 2, pz + 3.5, player->yRot, player->xRot);
 }

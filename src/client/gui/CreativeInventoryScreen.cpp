@@ -23,6 +23,7 @@
 #include "world/stats/StatCollector.h"
 
 int_t CreativeInventoryScreen::selectedTab = CreativeModeTab::BUILDING_BLOCKS;
+float CreativeInventoryScreen::pendingScroll = -1.0f;
 
 namespace
 {
@@ -63,6 +64,11 @@ void CreativeInventoryScreen::init()
 	int_t tab = selectedTab;
 	selectedTab = -1;
 	selectTab(tab);
+	if (pendingScroll >= 0.0f)
+	{
+		scrollOffs = pendingScroll;
+		pendingScroll = -1.0f;
+	}
 }
 
 // ---- items and tabs ----

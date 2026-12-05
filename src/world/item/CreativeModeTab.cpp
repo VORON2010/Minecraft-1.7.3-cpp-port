@@ -161,7 +161,7 @@ void addSubtypes(int_t id, std::vector<ItemInstance> &out)
 {
 	if (id == Tile::wood.id || id == Tile::treeTrunk.id || id == Tile::leaves.id || id == Tile::sapling.id || id == Tile::stoneBrick.id)
 		range(out, id, 0, 3);
-	else if (id == Tile::wool.id)
+	else if (id == Tile::wool.id || id == Tile::stainedGlass.id || id == Tile::concrete.id || id == Tile::concretePowder.id)
 		range(out, id, 0, 15);
 	else if (id == Tile::sandstone.id || id == Tile::monsterEgg.id || id == Tile::anvil.id)
 		range(out, id, 0, 2);

@@ -8,6 +8,7 @@
 #include "world/level/tile/ChestTile.h"
 #include "world/level/tile/ClayTile.h"
 #include "world/level/tile/ClothTile.h"
+#include "world/level/tile/ColoredTiles.h"
 #include "world/level/tile/CropsTile.h"
 #include "world/level/tile/DeadBushTile.h"
 #include "world/level/tile/DetectorRailTile.h"

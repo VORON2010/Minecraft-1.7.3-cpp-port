@@ -262,7 +262,8 @@ bool Villager::canDespawn()
 
 jstring Villager::getAmbientSound()
 {
-	return u"mob.villager.default";
+	// 1.6: while trading the villager haggles instead of the usual "hmm"
+	return isTrading() ? u"mob.villager.haggle" : u"mob.villager.default";
 }
 
 jstring Villager::getHurtSound()
@@ -314,6 +315,7 @@ void Villager::die(Entity *source)
 void Villager::notifyTrade(MerchantRecipe &recipe)
 {
 	recipe.increaseUses();
+	level.playSoundAtEntity(*this, u"mob.villager.yes", getSoundVolume(), (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
 	if (recipe.isSame(*offers->recipes.back()))
 	{
 		updateMerchantTimer = 40;

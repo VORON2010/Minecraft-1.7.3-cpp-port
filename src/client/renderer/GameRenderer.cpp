@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include "client/renderer/GameRenderer.h"
 #include "util/Profiler.h"
 
@@ -10,6 +12,7 @@
 #include "client/particle/RainParticle.h"
 #include "client/particle/SmokeParticle.h"
 #include "client/renderer/Tesselator.h"
+#include "client/renderer/rt/RayTracer.h"
 
 #include "client/renderer/culling/FrustumCuller.h"
 
@@ -68,7 +71,7 @@ void GameRenderer::tick()
 {
 	fogBrO = fogBr;
 	float brightness = mc.level->getBrightness(Mth::floor(mc.player->x), Mth::floor(mc.player->y), Mth::floor(mc.player->z));
-	float dist = (mc.options.viewDistance == 4 || mc.options.viewDistance == 0) ? 1.0f : (3.0f - mc.options.viewDistance) / 3.0f;
+	float dist = std::min(1.0f, std::max(0.0f, (std::log2(static_cast<float>(mc.options.renderRadius())) - 2.0f) / 2.0f));
 	float fogBrTarget = brightness * (1.0f - dist) + dist;
 	fogBr += (fogBrTarget - fogBr) * 0.1f;
 
@@ -312,6 +315,9 @@ void GameRenderer::moveCameraToPlayer(float a)
 		double distance = 4.0;
 		float yRot = player.yRot;
 		float xRot = player.xRot;
+		// вид спереди: камера смотрит на игрока, как в 1.0+
+		if (mc.options.thirdPersonView == 2)
+			xRot += 180.0f;
 
 		double vx = -Mth::sin(yRot / 180.0f * Mth::PI) * Mth::cos(xRot / 180.0f * Mth::PI) * distance;
 		double vz = Mth::cos(yRot / 180.0f * Mth::PI) * Mth::cos(xRot / 180.0f * Mth::PI) * distance;
@@ -333,6 +339,8 @@ void GameRenderer::moveCameraToPlayer(float a)
 			}
 		}
 
+		if (mc.options.thirdPersonView == 2)
+			glRotatef(180.0f, 0.0f, 1.0f, 0.0f);
 		glRotatef(player.xRot - xRot, 1.0f, 0.0f, 0.0f);
 		glRotatef(player.yRot - yRot, 0.0f, 1.0f, 0.0f);
 		glTranslatef(0.0f, 0.0f, static_cast<float>(-distance));
@@ -355,10 +363,7 @@ void GameRenderer::moveCameraToPlayer(float a)
 
 void GameRenderer::setupCamera(float a, int_t eye)
 {
-	if (mc.options.viewDistance == 4)
-		renderDistance = 512.0f;
-	else
-		renderDistance = static_cast<float>(256 >> mc.options.viewDistance);
+	renderDistance = static_cast<float>(mc.options.renderRadius() * 16);
 
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
@@ -425,7 +430,8 @@ void GameRenderer::renderItemInHand(float a, int_t eye)
 
 void GameRenderer::render(float a)
 {
-	if (!mc.unattended && !lwjgl::Display::isActive())
+	static const bool hiddenRun = std::getenv("B173_HIDDEN") != nullptr;
+	if (!mc.unattended && !hiddenRun && !lwjgl::Display::isActive())
 	{
 		if (System::currentTimeMillis() - lastActiveTime > 500)
 			mc.pauseGame();
@@ -543,6 +549,11 @@ void GameRenderer::renderLevel(float a, long_t deadline)
 				glColorMask(true, false, false, true);
 		}
 
+		RayTracer &rt = RayTracer::instance();
+		bool traced = rt.active(mc);
+		if (traced)
+			rt.beginScene(mc.width, mc.height);
+
 		glViewport(0, 0, mc.width, mc.height);
 		setupClearColor(a);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -551,8 +562,10 @@ void GameRenderer::renderLevel(float a, long_t deadline)
 
 		setupCamera(a, eye);
 		Frustum::getFrustum();
+		if (traced)
+			rt.captureCamera(xOff, yOff, zOff);
 
-		if (mc.options.viewDistance < 2 || mc.options.viewDistance == 4)
+		if (mc.options.renderRadius() >= 8)
 		{
 			setupFog(-1);
 			levelRenderer.renderSky(a);
@@ -567,11 +580,22 @@ void GameRenderer::renderLevel(float a, long_t deadline)
 		mc.levelRenderer.cull(culler, a);
 
 
-		while (!mc.levelRenderer.updateDirtyChunks(*player, Minecraft::FLYBY_MODE) && deadline != 0)
 		{
-			long_t remaining = deadline - System::nanoTime();
-			if (remaining < 0 || remaining > 1000000000LL)
-				break;
+			// без ограничения кадров (deadline 0) строим чанки до 4 мс за кадр, а не один кусок:
+			// иначе огромная дальность догружается минутами. с ограничением - как было, до срока кадра
+			long_t start = System::nanoTime();
+			while (!mc.levelRenderer.updateDirtyChunks(*player, Minecraft::FLYBY_MODE))
+			{
+				long_t now = System::nanoTime();
+				if (deadline != 0)
+				{
+					long_t remaining = deadline - now;
+					if (remaining < 0 || remaining > 1000000000LL)
+						break;
+				}
+				else if (now - start > 4000000LL)
+					break;
+			}
 		}
 
 		setupFog(0);
@@ -585,7 +609,11 @@ void GameRenderer::renderLevel(float a, long_t deadline)
 		Lighting::turnOff();
 		{
 			Profiler::Scope terrainProfile(Profiler::Section::TerrainRender);
+			if (traced)
+				rt.beginTerrain();
 			levelRenderer.render(*player, 0, a);
+			if (traced)
+				rt.endTerrain();
 		}
 		glShadeModel(GL_FLAT);
 
@@ -614,6 +642,9 @@ void GameRenderer::renderLevel(float a, long_t deadline)
 			levelRenderer.renderHitOutline(*player, mc.hitResult, 0, player->inventory.getCurrentItem(), a);
 			glEnable(GL_ALPHA_TEST);
 		}
+
+		if (traced)
+			rt.captureOpaque();
 
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		setupFog(0);
@@ -674,10 +705,15 @@ void GameRenderer::renderLevel(float a, long_t deadline)
 
 		}
 
-		setupFog(0);
-		glEnable(GL_FOG);
-		levelRenderer.renderClouds(a);
-		glDisable(GL_FOG);
+		if (traced)
+			rt.composite(mc, a);
+		else
+		{
+			setupFog(0);
+			glEnable(GL_FOG);
+			levelRenderer.renderClouds(a);
+			glDisable(GL_FOG);
+		}
 
 		if (!Minecraft::FLYBY_MODE)
 		{
@@ -879,7 +915,7 @@ void GameRenderer::setupClearColor(float a)
 	auto &level = mc.level;
 	auto &player = mc.player;
 
-	float factor = (mc.options.viewDistance == 4) ? 5.0f : static_cast<float>(4 - mc.options.viewDistance);
+	float factor = std::min(5.0f, std::max(1.0f, std::log2(static_cast<float>(mc.options.renderRadius()))));
 	if (factor < 1.0f) factor = 1.0f;
 	float dist = 1.0f / factor;
 	dist = 1.0f - static_cast<float>(std::pow(dist, 0.25));

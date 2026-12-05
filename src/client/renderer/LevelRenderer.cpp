@@ -1,4 +1,5 @@
 #include "client/model/BookModel.h"
+#include "client/renderer/rt/RayTracer.h"
 #include "world/level/tile/EnchantmentTableTile.h"
 #include <cmath>
 #include "java/String.h"
@@ -54,8 +55,9 @@
 
 LevelRenderer::LevelRenderer(Minecraft &mc, Textures &textures) : mc(mc), textures(textures)
 {
-	int_t maxChunksWidth = 72;
-	chunkLists = MemoryTracker::genLists(maxChunksWidth * maxChunksWidth * maxChunksWidth * 3);
+	// enough lists for the widest grid: (2 * 64 + 1)^2 columns of 8 sections, 3 lists each
+	int_t maxWidth = Options::ENGINE_RENDER_CHUNKS * 2 + 1;
+	chunkLists = MemoryTracker::genLists(maxWidth * maxWidth * 8 * 3);
 	occlusionCheck = false;
 
 	starList = MemoryTracker::genLists(3);
@@ -193,7 +195,7 @@ void LevelRenderer::setLevel(std::shared_ptr<Level> level)
 void LevelRenderer::allChanged()
 {
 	Tile::leaves.setFancy(mc.options.fancyGraphics);
-	lastViewDistance = mc.options.viewDistance;
+	lastViewDistance = mc.options.renderRadius();
 	occlusionCheck = mc.options.advancedOpengl && OpenGLCapabilities::hasOcclusionChecks();
 
 	if (!occlusionCheckIds.empty())
@@ -206,17 +208,7 @@ void LevelRenderer::allChanged()
 		chunk->remove();
 	chunks.clear();
 
-	int_t dist;
-	if (lastViewDistance == 4)
-		dist = 1024;
-	else if (lastViewDistance == 0)
-		dist = 512;
-	else if (lastViewDistance == 1)
-		dist = 256;
-	else if (lastViewDistance == 2)
-		dist = 128;
-	else
-		dist = 64;
+	int_t dist = lastViewDistance * 32;  // across, in blocks
 
 	xChunks = dist / 16 + 1;
 	yChunks = 8;
@@ -501,7 +493,7 @@ int_t LevelRenderer::render(Player &player, int_t layer, double alpha)
 		}
 	}
 
-	if (mc.options.viewDistance != lastViewDistance)
+	if (mc.options.renderRadius() != lastViewDistance)
 		allChanged();
 
 	if (layer == 0)
@@ -1380,11 +1372,14 @@ void LevelRenderer::setDirty(int_t x0, int_t y0, int_t z0, int_t x1, int_t y1, i
 void LevelRenderer::tileChanged(int_t x, int_t y, int_t z)
 {
 	setDirty(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
+	// сюда же приходит смена освещённости (setBrightness): шейдерам нужен свежий свет сразу
+	RayTracer::instance().markDirty(x - 1, z - 1, x + 1, z + 1);
 }
 
 void LevelRenderer::setTilesDirty(int_t x0, int_t y0, int_t z0, int_t x1, int_t y1, int_t z1)
 {
 	setDirty(x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1);
+	RayTracer::instance().markDirty(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
 }
 
 void LevelRenderer::cull(Culler &culler, float a)

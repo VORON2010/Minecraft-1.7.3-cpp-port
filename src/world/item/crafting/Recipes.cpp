@@ -49,6 +49,8 @@
 #include "world/level/tile/TorchTile.h"
 #include "world/level/tile/DispenserTile.h"
 #include "world/level/tile/FlowerTile.h"
+#include "world/level/tile/ColoredTiles.h"
+#include "world/level/tile/GravelTile.h"
 
 namespace
 {
@@ -286,6 +288,13 @@ Recipes::Recipes()
 			addShapelessRecipe(ItemInstance(Tile::wool.id, 1, ~i & 15), {
 				ItemInstance(Items::dyePowder->getShiftedIndex(), 1, i),
 				ItemInstance(Tile::wool.id, 1, 0)
+			});
+			addShapelessRecipe(ItemInstance(Tile::concretePowder.id, 8, ~i & 15), {
+				ItemInstance(Items::dyePowder->getShiftedIndex(), 1, i),
+				ItemInstance(Tile::sand.id, 1, 0), ItemInstance(Tile::sand.id, 1, 0),
+				ItemInstance(Tile::sand.id, 1, 0), ItemInstance(Tile::sand.id, 1, 0),
+				ItemInstance(Tile::gravel.id, 1, 0), ItemInstance(Tile::gravel.id, 1, 0),
+				ItemInstance(Tile::gravel.id, 1, 0), ItemInstance(Tile::gravel.id, 1, 0)
 			});
 		}
 		addShapelessRecipe(ItemInstance(Items::dyePowder->getShiftedIndex(), 2, 11), {ItemInstance(Tile::flower.id, 1, 0)});

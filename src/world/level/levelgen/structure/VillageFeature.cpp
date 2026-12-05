@@ -1,3 +1,5 @@
+#include <cstdio>
+#include <cstdlib>
 #include "world/level/levelgen/structure/VillageFeature.h"
 #include <algorithm>
 #include <cmath>
@@ -494,19 +496,19 @@ std::shared_ptr<StructurePiece> VillagePieces__VillagePiece::generatePieceLeft(s
 {
       switch (this->orientation) {
          case 0:
-            return VillagePieces::generateRoadPiece(
+            return VillagePieces::generateBuildingPiece(
                startPiece, pieces, random, this->boundingBox.x0 - 1, this->boundingBox.y0 + yOffset, this->boundingBox.z0 + offset, 1, this->getGenDepth()
             );
          case 1:
-            return VillagePieces::generateRoadPiece(
+            return VillagePieces::generateBuildingPiece(
                startPiece, pieces, random, this->boundingBox.x0 + offset, this->boundingBox.y0 + yOffset, this->boundingBox.z0 - 1, 2, this->getGenDepth()
             );
          case 2:
-            return VillagePieces::generateRoadPiece(
+            return VillagePieces::generateBuildingPiece(
                startPiece, pieces, random, this->boundingBox.x0 - 1, this->boundingBox.y0 + yOffset, this->boundingBox.z0 + offset, 1, this->getGenDepth()
             );
          case 3:
-            return VillagePieces::generateRoadPiece(
+            return VillagePieces::generateBuildingPiece(
                startPiece, pieces, random, this->boundingBox.x0 + offset, this->boundingBox.y0 + yOffset, this->boundingBox.z0 - 1, 2, this->getGenDepth()
             );
          default:
@@ -518,19 +520,19 @@ std::shared_ptr<StructurePiece> VillagePieces__VillagePiece::generatePieceRight(
 {
       switch (this->orientation) {
          case 0:
-            return VillagePieces::generateRoadPiece(
+            return VillagePieces::generateBuildingPiece(
                startPiece, pieces, random, this->boundingBox.x1 + 1, this->boundingBox.y0 + yOffset, this->boundingBox.z0 + offset, 3, this->getGenDepth()
             );
          case 1:
-            return VillagePieces::generateRoadPiece(
+            return VillagePieces::generateBuildingPiece(
                startPiece, pieces, random, this->boundingBox.x0 + offset, this->boundingBox.y0 + yOffset, this->boundingBox.z1 + 1, 0, this->getGenDepth()
             );
          case 2:
-            return VillagePieces::generateRoadPiece(
+            return VillagePieces::generateBuildingPiece(
                startPiece, pieces, random, this->boundingBox.x1 + 1, this->boundingBox.y0 + yOffset, this->boundingBox.z0 + offset, 3, this->getGenDepth()
             );
          case 3:
-            return VillagePieces::generateRoadPiece(
+            return VillagePieces::generateBuildingPiece(
                startPiece, pieces, random, this->boundingBox.x0 + offset, this->boundingBox.y0 + yOffset, this->boundingBox.z1 + 1, 0, this->getGenDepth()
             );
          default:
@@ -1408,22 +1410,22 @@ void VillagePieces__Road::addChildren(std::shared_ptr<StructurePiece> start, Pie
       if (var4 && random.nextInt(3) > 0) {
          switch (this->orientation) {
             case 0:
-               VillagePieces::generateBuildingPiece(
+               VillagePieces::generateRoadPiece(
                   std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x0 - 1, this->boundingBox.y0, this->boundingBox.z1 - 2, 1, this->getGenDepth()
                );
                break;
             case 1:
-               VillagePieces::generateBuildingPiece(
+               VillagePieces::generateRoadPiece(
                   std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x0, this->boundingBox.y0, this->boundingBox.z0 - 1, 2, this->getGenDepth()
                );
                break;
             case 2:
-               VillagePieces::generateBuildingPiece(
+               VillagePieces::generateRoadPiece(
                   std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x0 - 1, this->boundingBox.y0, this->boundingBox.z0, 1, this->getGenDepth()
                );
                break;
             case 3:
-               VillagePieces::generateBuildingPiece(
+               VillagePieces::generateRoadPiece(
                   std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x1 - 2, this->boundingBox.y0, this->boundingBox.z0 - 1, 2, this->getGenDepth()
                );
          }
@@ -1432,22 +1434,22 @@ void VillagePieces__Road::addChildren(std::shared_ptr<StructurePiece> start, Pie
       if (var4 && random.nextInt(3) > 0) {
          switch (this->orientation) {
             case 0:
-               VillagePieces::generateBuildingPiece(
+               VillagePieces::generateRoadPiece(
                   std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x1 + 1, this->boundingBox.y0, this->boundingBox.z1 - 2, 3, this->getGenDepth()
                );
                break;
             case 1:
-               VillagePieces::generateBuildingPiece(
+               VillagePieces::generateRoadPiece(
                   std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x0, this->boundingBox.y0, this->boundingBox.z1 + 1, 0, this->getGenDepth()
                );
                break;
             case 2:
-               VillagePieces::generateBuildingPiece(
+               VillagePieces::generateRoadPiece(
                   std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x1 + 1, this->boundingBox.y0, this->boundingBox.z0, 3, this->getGenDepth()
                );
                break;
             case 3:
-               VillagePieces::generateBuildingPiece(
+               VillagePieces::generateRoadPiece(
                   std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x1 - 2, this->boundingBox.y0, this->boundingBox.z1 + 1, 0, this->getGenDepth()
                );
          }
@@ -1597,16 +1599,16 @@ VillagePieces__Well::VillagePieces__Well(int_t generationDepth, Random & random,
 
 void VillagePieces__Well::addChildren(std::shared_ptr<StructurePiece> start, PieceList & pieces, Random & random)
 {
-      VillagePieces::generateBuildingPiece(
+      VillagePieces::generateRoadPiece(
          std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x0 - 1, this->boundingBox.y1 - 4, this->boundingBox.z0 + 1, 1, this->getGenDepth()
       );
-      VillagePieces::generateBuildingPiece(
+      VillagePieces::generateRoadPiece(
          std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x1 + 1, this->boundingBox.y1 - 4, this->boundingBox.z0 + 1, 3, this->getGenDepth()
       );
-      VillagePieces::generateBuildingPiece(
+      VillagePieces::generateRoadPiece(
          std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x0 + 1, this->boundingBox.y1 - 4, this->boundingBox.z0 - 1, 2, this->getGenDepth()
       );
-      VillagePieces::generateBuildingPiece(
+      VillagePieces::generateRoadPiece(
          std::dynamic_pointer_cast<VillagePieces__Start>(start), pieces, random, this->boundingBox.x0 + 1, this->boundingBox.y1 - 4, this->boundingBox.z1 + 1, 0, this->getGenDepth()
       );
    }

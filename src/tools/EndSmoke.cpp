@@ -14,6 +14,8 @@
 #include "world/level/tile/Tile.h"
 #include "world/level/tile/EndPortalTile.h"
 #include "world/level/tile/DragonEggTile.h"
+#include "world/level/tile/PaneTile.h"
+#include "world/level/tile/FireTile.h"
 #include "world/stats/StatList.h"
 
 namespace
@@ -50,7 +52,7 @@ int runEndSmoke()
 			for (int_t z = -6; z <= 6; ++z)
 				end.getChunk(x, z);
 
-		int_t stone = 0, obsidian = 0, bedrock = 0, other = 0;
+		int_t stone = 0, obsidian = 0, bedrock = 0, cage = 0, other = 0;
 		for (int_t x = -96; x < 112; ++x)
 			for (int_t z = -96; z < 112; ++z)
 				for (int_t y = 0; y < 128; ++y)
@@ -64,6 +66,8 @@ int runEndSmoke()
 						obsidian++;
 					else if (t == Tile::bedrock.id)
 						bedrock++;
+					else if (t == Tile::ironBars.id || t == Tile::fire.id)
+						cage++;
 					else
 						other++;
 				}
@@ -83,8 +87,10 @@ int runEndSmoke()
 				  << ", dragons " << dragons << ", crystals " << crystals << std::endl;
 		ok &= expect(stone > 50000, "the island is made of end stone");
 		ok &= expect(obsidian > 200, "obsidian pillars stand on the island");
+		ok &= expect(crystals == 10, "ten end crystals, one on each pillar (1.9+)");
+		ok &= expect(cage > 0, "two of the crystals are caged in iron bars");
 		ok &= expect(crystals >= 2 && crystals == bedrock, "every pillar has a crystal on a bedrock block");
-		ok &= expect(other == 0, "the End has only end stone, obsidian and bedrock");
+		ok &= expect(other == 0, "the End has only end stone, obsidian, bedrock and the iron bars of two cages");
 		ok &= expect(dragons == 1, "the dragon spawns once, in chunk 0,0");
 
 		if (dragon != nullptr)
@@ -95,9 +101,12 @@ int runEndSmoke()
 			ok &= expect(!dragon->removed && dragon->health > 0, "the dragon flies around without a player");
 			std::cerr << "end-smoke: dragon at " << dragon->x << " " << dragon->y << " " << dragon->z << std::endl;
 
+			// у края загруженной области сущности не тикают: умирать дракону у центра
+			dragon->moveTo(0.0, 90.0, 0.0, dragon->yRot, 0.0f);
 			dragon->health = 0;
 			for (int_t i = 0; i < 260 && !dragon->removed; ++i)
 				end.tickEntities();
+			std::cerr << "end-smoke: after death health " << dragon->health << " deathTime " << dragon->deathTime << " removed " << dragon->removed << std::endl;
 			ok &= expect(dragon->removed, "the dying dragon is removed after 200 ticks");
 			int_t portal = 0, eggs = 0;
 			int_t dx = static_cast<int_t>(std::floor(dragon->x)), dz = static_cast<int_t>(std::floor(dragon->z));

@@ -55,14 +55,15 @@ public:
 		static Element ADVANCED_OPENGL;
 		static Element DIFFICULTY;
 		static Element GRAPHICS;
+		static Element RAY_TRACING;
 
-		static constexpr Element *values[13] = {
-			&MUSIC, &SOUND, &INVERT_MOUSE, &SENSITIVITY, &RENDER_DISTANCE, &VIEW_BOBBING, &ANAGLYPH, &LIMIT_FRAMERATE, &GUI_SCALE, &AMBIENT_OCCLUSION, &ADVANCED_OPENGL, &DIFFICULTY, &GRAPHICS
+		static constexpr Element *values[14] = {
+			&MUSIC, &SOUND, &INVERT_MOUSE, &SENSITIVITY, &RENDER_DISTANCE, &VIEW_BOBBING, &ANAGLYPH, &LIMIT_FRAMERATE, &GUI_SCALE, &AMBIENT_OCCLUSION, &ADVANCED_OPENGL, &DIFFICULTY, &GRAPHICS, &RAY_TRACING
 		};
 	};
 
 private:
-	static const char16_t *RENDER_DISTANCE_NAMES[4];
+	static const char16_t *RENDER_DISTANCE_NAMES[5];
 	static const char16_t *LIMIT_FRAMERATE_NAMES[3];
 	static const char16_t *GUI_SCALE_NAMES[4];
 	static const char16_t *DIFFICULTY_NAMES[4];
@@ -74,7 +75,18 @@ public:
 	float mouseSensitivity = 0.5f;
 	bool invertYMouse = false;
 
-	int_t viewDistance = 0;
+	int_t viewDistance = 0;    // old 5-step setting, only read from old options.txt
+	int_t renderChunks = 16;   // slider value, 4..64
+	static constexpr int_t MIN_RENDER_CHUNKS = 4;
+	static constexpr int_t MAX_RENDER_CHUNKS = 64;
+	static constexpr int_t ENGINE_RENDER_CHUNKS = 64;  // the render grid is allocated for this many
+	int_t testRealChunks = 0;  // test runs (B173_VIEW=far:real) keep the real chunks few
+	int_t renderRadius() const
+	{
+		int_t cap = testRealChunks > 0 ? testRealChunks : ENGINE_RENDER_CHUNKS;
+		return renderChunks < cap ? renderChunks : cap;
+	}
+	void setLegacyViewDistance(int_t v);
 	bool bobView = true;
 	bool anaglyph3d = false;
 	int_t limitFramerate = 1;
@@ -82,6 +94,7 @@ public:
 	bool ambientOcclusion = true;
 	bool advancedOpengl = false;
 	bool fancyGraphics = true;
+	bool rayTracing = true;
 
 	jstring skin = u"Default";
 
@@ -109,7 +122,7 @@ public:
 	int_t difficulty = 2;
 
 	bool hideGui = false;
-	bool thirdPersonView = false;
+	int_t thirdPersonView = 0;
 	bool showDebugInfo = false;
 	bool showHitboxes = false;
 	bool advancedItemTooltips = false;

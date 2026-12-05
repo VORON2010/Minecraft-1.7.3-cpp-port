@@ -28,6 +28,7 @@
 
 #include "OpenGL.h"
 #include "util/HttpGet.h"
+#include "util/MojangSkin.h"
 #include "stb_image.h"
 
 struct HttpTexture
@@ -370,9 +371,21 @@ void downloadHttpTexture(const std::shared_ptr<HttpTexture> &texture, const jstr
 			}
 			std::cerr << std::endl;
 
-			HttpGet::Response response = useBetacraftProxy
-				? HttpGet::fetch(urlUtf8, 30, BETACRAFT_PROXY_HOST, BETACRAFT_PROXY_PORT)
-				: HttpGet::fetch(urlUtf8);
+			HttpGet::Response response;
+			// скины игроков с лицензией: сначала прямо у Mojang по нику
+			if (parsed.path.rfind("/MinecraftSkins/", 0) == 0 && std::getenv("B173_NOMOJANG") == nullptr)
+			{
+				std::string name = parsed.path.substr(16);
+				if (name.size() > 4 && name.compare(name.size() - 4, 4, ".png") == 0)
+					name.resize(name.size() - 4);
+				response.body = MojangSkin::fetch(name);
+				if (!response.body.empty())
+					response.status = 200;
+			}
+			if (response.body.empty())
+				response = useBetacraftProxy
+					? HttpGet::fetch(urlUtf8, 30, BETACRAFT_PROXY_HOST, BETACRAFT_PROXY_PORT)
+					: HttpGet::fetch(urlUtf8);
 			if (!response.error.empty())
 			{
 				std::cerr << "[HTTP Texture] Request failed: " << urlUtf8 << " (" << response.error << ")" << std::endl;

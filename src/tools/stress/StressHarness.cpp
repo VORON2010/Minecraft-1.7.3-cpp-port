@@ -241,7 +241,7 @@ try
 	Minecraft &minecraft = *owner;
 	minecraft.unattended = true;
 	minecraft.user = std::make_unique<User>(u"StressPlayer", u"0");
-	minecraft.options.viewDistance = options.viewDistance;
+	minecraft.options.setLegacyViewDistance(options.viewDistance);
 	minecraft.options.fancyGraphics = options.fancyGraphics != 0;
 	minecraft.options.ambientOcclusion = options.fancyGraphics != 0;
 	minecraft.options.limitFramerate = 0;

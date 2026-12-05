@@ -20,6 +20,7 @@ Options::Option::Element *const VIDEO_OPTIONS[] = {
 	&Options::Option::VIEW_BOBBING,
 	&Options::Option::GUI_SCALE,
 	&Options::Option::ADVANCED_OPENGL,
+	&Options::Option::RAY_TRACING,
 };
 
 void addOptionButton(std::vector<std::shared_ptr<Button>> &buttons, int_t x, int_t y, int_t id, Options::Option::Element &option, Options &options)

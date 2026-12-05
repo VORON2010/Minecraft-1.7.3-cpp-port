@@ -22,6 +22,10 @@
 #include "world/entity/boss/EnderDragon.h"
 #include "world/level/Level.h"
 #include "world/level/levelgen/feature/EndPillarFeature.h"
+#include "world/entity/item/EnderCrystal.h"
+#include "world/level/tile/PaneTile.h"
+#include <algorithm>
+#include <cmath>
 #include "world/level/FoliageColor.h"
 #include "world/level/GrassColor.h"
 #include "world/level/LevelSource.h"
@@ -233,25 +237,96 @@ namespace
 		}
 	};
 
-	// 1.0 EndIslandDecorator: ores, an obsidian pillar in one chunk of five, the dragon at 0,0
+	// Энд с 1.9: десять обсидиановых столбов кругом вокруг 0,0 (радиус 28, в 1.9 был 42 - слишком редко), у каждого свои толщина
+	// (2-4) и высота (76-103), на вершине бедрок и кристалл, два кристалла в клетках из прутьев.
+	// порядок высот перемешан от сида мира. каждый чанк при украшении ставит только свою часть
+	// столбов (полосу x, z от xo + 8 до xo + 23), поэтому соседние чанки не генерируются заодно.
+	struct EndSpike
+	{
+		int_t x, z, radius, height;
+		bool guarded;
+	};
+
+	const std::vector<EndSpike> &endSpikes(long_t seed)
+	{
+		static long_t cachedSeed = 0;
+		static std::vector<EndSpike> spikes;
+		if (!spikes.empty() && cachedSeed == seed)
+			return spikes;
+		cachedSeed = seed;
+		spikes.clear();
+		int_t order[10] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+		Random shuffle(seed);
+		for (int_t i = 9; i > 0; --i)
+		{
+			int_t j = shuffle.nextInt(i + 1);
+			int_t t = order[i];
+			order[i] = order[j];
+			order[j] = t;
+		}
+		const double pi = 3.14159265358979323846;
+		const double SPIKE_RING = 28.0;
+		for (int_t i = 0; i < 10; ++i)
+		{
+			double a = 2.0 * (-pi + (pi / 10.0) * i);
+			int_t k = order[i];
+			spikes.push_back({ static_cast<int_t>(std::floor(SPIKE_RING * std::cos(a))), static_cast<int_t>(std::floor(SPIKE_RING * std::sin(a))), 2 + k / 3, 76 + k * 3, k == 1 || k == 2 });
+		}
+		return spikes;
+	}
+
 	class EndIslandDecorator : public BiomeDecorator
 	{
-		EndPillarFeature pillar = EndPillarFeature(Tile::endStone.id);
-
 	public:
 		explicit EndIslandDecorator(Biome &biome) : BiomeDecorator(biome) {}
 
 	protected:
+		void placeSpikes()
+		{
+			int_t x0 = xo + 8, x1 = xo + 23, z0 = zo + 8, z1 = zo + 23;
+			for (const EndSpike &s : endSpikes(level->seed))
+			{
+				int_t r = s.radius;
+				if (s.x + r + 2 < x0 || s.x - r - 2 > x1 || s.z + r + 2 < z0 || s.z - r - 2 > z1)
+					continue;
+				for (int_t x = std::max(s.x - r, x0); x <= std::min(s.x + r, x1); ++x)
+					for (int_t z = std::max(s.z - r, z0); z <= std::min(s.z + r, z1); ++z)
+					{
+						int_t dx = x - s.x, dz = z - s.z;
+						if (dx * dx + dz * dz > r * r + 1)
+							continue;
+						for (int_t y = 0; y < s.height; ++y)
+							level->setTileNoUpdate(x, y, z, Tile::obsidian.id);
+						for (int_t y = s.height; y < s.height + 10 && y < Level::DEPTH; ++y)
+							level->setTileNoUpdate(x, y, z, 0);
+					}
+				if (s.guarded)
+				{
+					for (int_t dx = -2; dx <= 2; ++dx)
+						for (int_t dz = -2; dz <= 2; ++dz)
+							for (int_t dy = 0; dy <= 3; ++dy)
+							{
+								int_t x = s.x + dx, z = s.z + dz;
+								if (x < x0 || x > x1 || z < z0 || z > z1)
+									continue;
+								if (dx == -2 || dx == 2 || dz == -2 || dz == 2 || dy == 3)
+									level->setTileNoUpdate(x, s.height + dy, z, Tile::ironBars.id);
+							}
+				}
+				if (s.x >= x0 && s.x <= x1 && s.z >= z0 && s.z <= z1)
+				{
+					level->setTileNoUpdate(s.x, s.height, s.z, Tile::bedrock.id);
+					auto crystal = std::make_shared<EnderCrystal>(*level);
+					crystal->moveTo(s.x + 0.5, s.height + 1, s.z + 0.5, random->nextFloat() * 360.0f, 0.0f);
+					level->addEntity(crystal);
+				}
+			}
+		}
+
 		void decorate() override
 		{
 			decorateOres();
-			if (random->nextInt(5) == 0)
-			{
-				int_t x = xo + random->nextInt(16) + 8;
-				int_t z = zo + random->nextInt(16) + 8;
-				int_t y = level->getHeightmap(x, z);
-				pillar.place(*level, *random, x, y, z);
-			}
+			placeSpikes();
 			if (xo == 0 && zo == 0)
 			{
 				auto dragon = std::make_shared<EnderDragon>(*level);

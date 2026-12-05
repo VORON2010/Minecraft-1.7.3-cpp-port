@@ -3,6 +3,8 @@
 #include "SPCCommand.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <iostream>
 #include <map>
 #include <stdexcept>
 #include <utility>
@@ -14,6 +16,7 @@
 #include "client/gui/ChatLine.h"
 #include "client/gui/Font.h"
 #include "client/locale/Language.h"
+#include "java/Number.h"
 #include "java/String.h"
 #include "java/System.h"
 #include "util/Mth.h"
@@ -50,6 +53,9 @@
 #include "world/entity/monster/LavaSlime.h"
 #include "world/entity/monster/CaveSpider.h"
 #include "world/entity/monster/Silverfish.h"
+#include "world/level/levelgen/structure/FortressFeature.h"
+#include "world/level/levelgen/structure/StrongholdFeature.h"
+#include "world/level/levelgen/structure/VillageFeature.h"
 
 std::vector<SPCCommand::ChatMessage> SPCCommand::messages;
 
@@ -203,6 +209,8 @@ bool parseDouble(const jstring &text, double &out)
 
 void pushMessage(const jstring &text)
 {
+	if (std::getenv("B173_TRACE") != nullptr)
+		std::cerr << "[chat] " << String::toUTF8(text) << std::endl;
 	std::vector<jstring> lines = SPCCommand::messageFont == nullptr
 		? std::vector<jstring>{text}
 		: ChatLine::split(*SPCCommand::messageFont, text, MAX_MESSAGE_WIDTH);
@@ -978,6 +986,131 @@ void SPCCommand::execute(Minecraft &mc, const jstring &input)
 		setCurrentPos(mc);
 		mc.player->setPos(x, y, z);
 		addMessage(u"\u00a77Returned to previous position");
+		return;
+	}
+
+	if (cmd == u"findblock")
+	{
+		// findblock <id>: ближайший блок с открытым воздухом рядом (для отладки структур)
+		if (!requirePlayer(mc) || parts.size() < 2)
+			return;
+		int_t id = std::atoi(String::toUTF8(parts[1]).c_str());
+		Level &lvl = *mc.level;
+		int_t px = Mth::floor(mc.player->x), py = Mth::floor(mc.player->y), pz = Mth::floor(mc.player->z);
+		long_t best = -1;
+		int_t bx = 0, by = 0, bz = 0;
+		for (int_t x = px - 64; x <= px + 64; x++)
+			for (int_t z = pz - 64; z <= pz + 64; z++)
+			{
+				if (!lvl.hasChunkAt(x, 64, z))
+					continue;
+				for (int_t y = 1; y < 127; y++)
+					if (lvl.getTile(x, y, z) == id && lvl.getTile(x, y + 1, z) == 0 && lvl.getTile(x, y + 2, z) == 0 && lvl.getTile(x, y + 3, z) == 0)
+					{
+						long_t d = static_cast<long_t>(x - px) * (x - px) + static_cast<long_t>(y - py) * (y - py) + static_cast<long_t>(z - pz) * (z - pz);
+						if (best < 0 || d < best)
+						{
+							best = d;
+							bx = x;
+							by = y;
+							bz = z;
+						}
+					}
+			}
+		if (best < 0)
+			sendError(u"Not found");
+		else
+			addMessage(u"\u00a77Found: " + String::fromUTF8(std::to_string(bx) + " " + std::to_string(by) + " " + std::to_string(bz)));
+		return;
+	}
+
+	if (cmd == u"locate")
+	{
+		// locate <village|fortress|stronghold>: the nearest one, by the same rule the generator places them with
+		if (!requirePlayer(mc))
+			return;
+		if (parts.size() < 2)
+		{
+			sendError(u"Usage: locate <village|fortress|stronghold>");
+			return;
+		}
+		struct VillageProbe : public VillageFeature
+		{
+			explicit VillageProbe(Level &l) { level = &l; }
+			bool is(int_t x, int_t z) { return isFeatureChunk(x, z); }
+			// деревня, у которой ни одна дорога не прошла проверку биома, не строится: такую не показываем
+			bool builds(int_t x, int_t z)
+			{
+				random.setSeed(level->seed);
+				long_t xs = random.nextLong();
+				long_t zs = random.nextLong();
+				ulong_t a = static_cast<ulong_t>(static_cast<long_t>(x)) * static_cast<ulong_t>(xs);
+				ulong_t b = static_cast<ulong_t>(static_cast<long_t>(z)) * static_cast<ulong_t>(zs);
+				random.setSeed(Java::longFromBits(a ^ b ^ static_cast<ulong_t>(level->seed)));
+				random.nextInt();
+				return createStructureStart(x, z)->isValid();
+			}
+		};
+		struct FortressProbe : public FortressFeature
+		{
+			explicit FortressProbe(Level &l) { level = &l; }
+			bool is(int_t x, int_t z) { return isFeatureChunk(x, z); }
+		};
+		struct StrongholdProbe : public StrongholdFeature
+		{
+			explicit StrongholdProbe(Level &l) { level = &l; }
+			bool is(int_t x, int_t z) { return isFeatureChunk(x, z); }
+		};
+		Level &lvl = *mc.level;
+		int_t dim = lvl.dimension->id;
+		const jstring &what = parts[1];
+		bool village = what == u"village", fortress = what == u"fortress", stronghold = what == u"stronghold";
+		if (!village && !fortress && !stronghold)
+		{
+			sendError(u"Usage: locate <village|fortress|stronghold>");
+			return;
+		}
+		if ((fortress && dim != -1) || (!fortress && dim != 0))
+		{
+			sendError(fortress ? u"Fortresses are in the Nether" : u"Villages and strongholds are in the Overworld");
+			return;
+		}
+		VillageProbe villages(lvl);
+		FortressProbe fortresses(lvl);
+		StrongholdProbe strongholds(lvl);
+		int_t pcx = Mth::floor(mc.player->x) >> 4;
+		int_t pcz = Mth::floor(mc.player->z) >> 4;
+		const int_t radius = stronghold ? 160 : 128;
+		bool found = false;
+		int_t bestX = 0, bestZ = 0;
+		long_t bestD = 0;
+		for (int_t dx = -radius; dx <= radius; dx++)
+			for (int_t dz = -radius; dz <= radius; dz++)
+			{
+				long_t d = static_cast<long_t>(dx) * dx + static_cast<long_t>(dz) * dz;
+				if (found && d >= bestD)
+					continue;
+				int_t cx = pcx + dx, cz = pcz + dz;
+				bool hit = village ? (villages.is(cx, cz) && villages.builds(cx, cz)) : (fortress ? fortresses.is(cx, cz) : strongholds.is(cx, cz));
+				if (hit)
+				{
+					found = true;
+					bestD = d;
+					bestX = cx;
+					bestZ = cz;
+				}
+			}
+		if (!found)
+		{
+			sendError(u"Nothing within " + String::fromUTF8(std::to_string(radius * 16)) + u" blocks");
+			return;
+		}
+		int_t bx = bestX * 16 + 8, bz = bestZ * 16 + 8;
+		int_t blocks = static_cast<int_t>(std::sqrt(static_cast<double>(bestD)) * 16.0);
+		addMessage(u"\u00a77Nearest " + what + u": x " + String::fromUTF8(std::to_string(bx)) + u", z " + String::fromUTF8(std::to_string(bz)) + u" (" + String::fromUTF8(std::to_string(blocks)) + u" blocks away)");
+		int_t sx = 0, sy = 0, sz = 0;
+		if (stronghold && lvl.findNearestStronghold(Mth::floor(mc.player->x), Mth::floor(mc.player->y), Mth::floor(mc.player->z), sx, sy, sz))
+			addMessage(u"\u00a77Stronghold stairs: " + String::fromUTF8(std::to_string(sx) + " " + std::to_string(sy) + " " + std::to_string(sz)));
 		return;
 	}
 

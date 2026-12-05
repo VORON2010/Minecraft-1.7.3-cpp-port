@@ -71,7 +71,15 @@ void ItemRenderer::render(Entity &entity, double x, double y, double z, float ro
 				glTranslatef((random.nextFloat() * 2.0f - 1.0f) * 0.2f / scale,
 					(random.nextFloat() * 2.0f - 1.0f) * 0.2f / scale,
 					(random.nextFloat() * 2.0f - 1.0f) * 0.2f / scale);
+			bool translucent = tile->getRenderLayer() == 1;
+			if (translucent)
+			{
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			}
 			tileRenderer.renderTile(*tile, item.getAuxValue());
+			if (translucent)
+				glDisable(GL_BLEND);
 			glPopMatrix();
 		}
 		if (useColorMaterial)
@@ -168,7 +176,15 @@ void ItemRenderer::renderGuiItem(Font &font, Textures &textures, ItemInstance &i
 		if (renderWithColor)
 			glColor4f(r, g, b, 1.0f);
 		glRotatef(-90.0f, 0.0f, 1.0f, 0.0f);
+		bool translucentGui = tile->getRenderLayer() == 1;
+		if (translucentGui)
+		{
+			glEnable(GL_BLEND);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		}
 		tileRenderer.renderGuiTile(*tile, item.getAuxValue());
+		if (translucentGui)
+			glDisable(GL_BLEND);
 		glPopMatrix();
 	}
 	else if (itemType != nullptr && itemType->hasMultipleLayers())

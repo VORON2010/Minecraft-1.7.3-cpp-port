@@ -4,6 +4,7 @@
 #include "world/item/Items.h"
 #include "world/level/LevelSource.h"
 #include "world/level/GrassColor.h"
+#include "world/level/FoliageColor.h"
 #include "world/level/biome/Biome.h"
 #include "world/level/biome/BiomeSource.h"
 
@@ -33,10 +34,10 @@ int_t TallGrassTile::getColor(LevelSource &level, int_t x, int_t y, int_t z)
 }
 
 
+// 1.5.2 TallPlantBlock.getColor(meta): grass and fern are tinted in the inventory too
 int_t TallGrassTile::getItemColor(int_t data)
 {
-	(void)data;
-	return 0xFFFFFF;
+	return data == 0 ? 0xFFFFFF : FoliageColor::getDefaultColor();
 }
 
 

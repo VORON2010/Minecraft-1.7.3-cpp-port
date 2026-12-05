@@ -1,3 +1,4 @@
+#include "world/level/tile/ColoredTiles.h"
 #include "world/level/tile/WoodTile.h"
 #include "world/level/tile/SandStoneTile.h"
 #include "world/item/ItemEnderPearl.h"
@@ -220,7 +221,7 @@ namespace Items
 		initialized = true;
 
 
-		for (int_t id : {Tile::sapling.id, Tile::treeTrunk.id, Tile::leaves.id, Tile::wool.id, 97, 98, Tile::wood.id, Tile::sandstone.id})
+		for (int_t id : {Tile::sapling.id, Tile::treeTrunk.id, Tile::leaves.id, Tile::wool.id, Tile::stainedGlass.id, Tile::concrete.id, Tile::concretePowder.id, 97, 98, Tile::wood.id, Tile::sandstone.id})
 			Item::subtypeItems[id] = true;
 
 		flintAndSteel = new ItemFlintAndSteel(3);

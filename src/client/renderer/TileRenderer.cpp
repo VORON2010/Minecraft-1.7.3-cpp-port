@@ -1920,6 +1920,39 @@ void TileRenderer::renderTile(Tile &tile, int_t data)
 			quad(x0, z1, x1, z0);
 			t.end();
 		}
+		else if (shape == Tile::SHAPE_ANVIL)
+		{
+			// 1.5.2 renderBlockAsItem: the four anvil parts, damage in the top texture
+			AnvilTile &anvilTile = static_cast<AnvilTile &>(tile);
+			int_t meta = data << 2;
+			static const float parts[4][3] = {{0.75f, 0.25f, 0.75f}, {0.5f, 0.0625f, 0.625f}, {0.25f, 0.3125f, 0.5f}, {0.625f, 0.375f, 1.0f}};
+			float h = 0.0f;
+			glTranslatef(-0.5f, -0.5f, -0.5f);
+			t.begin();
+			for (int_t i = 0; i < 4; ++i)
+			{
+				float sx = parts[i][0] / 2.0f, sy = parts[i][1], sz = parts[i][2] / 2.0f;
+				anvilTile.renderPart = i;
+				tile.setShape(0.5f - sx, h, 0.5f - sz, 0.5f + sx, h + sy, 0.5f + sz);
+				h += sy;
+				t.normal(0.0f, -1.0f, 0.0f);
+				renderFaceUp(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::DOWN, meta));
+				t.normal(0.0f, 1.0f, 0.0f);
+				renderFaceDown(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::UP, meta));
+				t.normal(0.0f, 0.0f, -1.0f);
+				renderNorth(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::NORTH, meta));
+				t.normal(0.0f, 0.0f, 1.0f);
+				renderSouth(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::SOUTH, meta));
+				t.normal(-1.0f, 0.0f, 0.0f);
+				renderWest(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::WEST, meta));
+				t.normal(1.0f, 0.0f, 0.0f);
+				renderEast(tile, 0.0, 0.0, 0.0, tile.getTexture(Facing::EAST, meta));
+			}
+			t.end();
+			anvilTile.renderPart = 0;
+			glTranslatef(0.5f, 0.5f, 0.5f);
+			tile.setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+		}
 		else if (shape == Tile::SHAPE_DRAGON_EGG)
 		{
 		static const int_t eggW[8] = {2, 3, 4, 5, 6, 7, 6, 3};
@@ -2383,7 +2416,8 @@ bool TileRenderer::canRender(int_t renderShape)
 		return renderShape == Tile::SHAPE_BLOCK || renderShape == Tile::SHAPE_CACTUS ||
 			renderShape == Tile::SHAPE_STAIRS || renderShape == Tile::SHAPE_FENCE ||
 			renderShape == Tile::SHAPE_PISTON_BASE || renderShape == Tile::SHAPE_FENCE_GATE ||
-			renderShape == Tile::SHAPE_DRAGON_EGG || renderShape == Tile::SHAPE_ENTITYBLOCK_ANIMATED;
+			renderShape == Tile::SHAPE_DRAGON_EGG || renderShape == Tile::SHAPE_ENTITYBLOCK_ANIMATED ||
+			renderShape == Tile::SHAPE_ANVIL;
 	}
 
 

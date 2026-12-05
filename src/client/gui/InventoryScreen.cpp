@@ -192,6 +192,16 @@ void InventoryScreen::render(int_t xm, int_t ym, float a)
 		int_t slotY = getArmorSlotY(slot);
 		int_t armorIdx = 3 - slot; 
 		renderSlot(minecraft.player->inventory.armorInventory[armorIdx], slotX, slotY, a);
+		if (minecraft.player->inventory.armorInventory[armorIdx].isEmpty())
+		{
+			// empty armour slot: outline of the piece that goes there
+			int_t icon = 15 + slot * 16;
+			glDisable(GL_LIGHTING);
+			minecraft.textures.bind(minecraft.textures.loadTexture(u"/gui/items.png"));
+			glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+			blit(slotX, slotY, icon % 16 * 16, icon / 16 * 16, 16, 16);
+			glEnable(GL_LIGHTING);
+		}
 		if (isPointInSlot(relX, relY, slotX, slotY))
 		{
 			hoveredSlot = SLOT_ARMOR_BASE + slot;
@@ -491,6 +501,9 @@ void InventoryScreen::renderPlayerModel(int_t x, int_t y, int_t scale)
 	float oldYRot = minecraft.player->yRot;
 	float oldXRot = minecraft.player->xRot;
 
+	// модель отражена масштабом по x: с отсечением граней видна её изнанка (спина)
+	GLboolean cullWasOn = glIsEnabled(GL_CULL_FACE);
+	glDisable(GL_CULL_FACE);
 	glPushMatrix();
 	glTranslatef(static_cast<float>(x), static_cast<float>(y), 50.0f);
 	glScalef(static_cast<float>(-scale), static_cast<float>(scale), static_cast<float>(scale));
@@ -519,6 +532,8 @@ void InventoryScreen::renderPlayerModel(int_t x, int_t y, int_t scale)
 	minecraft.player->xRot = oldXRot;
 
 	glPopMatrix();
+	if (cullWasOn)
+		glEnable(GL_CULL_FACE);
 	Lighting::turnOff();
 }
 

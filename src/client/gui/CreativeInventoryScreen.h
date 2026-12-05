@@ -50,6 +50,9 @@ class CreativeInventoryScreen : public Screen
 
 public:
 	explicit CreativeInventoryScreen(Minecraft &minecraft);
+	// test runs (B173_OPEN=creative:<tab>:<scroll 0..1>) open a given tab and scroll position
+	static void preselect(int_t tab, float scroll) { selectedTab = tab; pendingScroll = scroll; }
+	static float pendingScroll;
 
 	void init() override;
 	void render(int_t xm, int_t ym, float a) override;

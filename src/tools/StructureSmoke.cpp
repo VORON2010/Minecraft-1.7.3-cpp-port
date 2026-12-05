@@ -30,6 +30,9 @@
 #include "world/level/tile/NetherWartTile.h"
 #include "world/level/tile/MobSpawnerTile.h"
 #include "world/level/tile/entity/MobSpawnerTileEntity.h"
+#include "world/entity/monster/PigZombie.h"
+#include "world/entity/monster/Ghast.h"
+#include "world/entity/player/Player.h"
 
 namespace
 {
@@ -224,6 +227,38 @@ int runStructureSmoke()
 			const std::vector<BiomeSpawnEntry> *mobs = nether.getChunkSource()->getStructureMonsters(bx, 64, bz);
 			(void)mobs;
 		}
+	}
+
+	std::cerr << "structure-smoke: nether mobs" << std::endl;
+	{
+		{
+			std::unique_ptr<File> workdir(File::open(u"build/structure-smoke-workdir"));
+			Level::deleteLevel(*workdir, u"structure-smoke-nether-mobs");
+		}
+		Level nether(File::open(u"build/structure-smoke-workdir"), u"structure-smoke-nether-mobs", seed, -1);
+		nether.difficulty = 2;
+		loadAround(nether, 0, 0, 9);
+		// a player standing in open air somewhere in the middle of the map
+		int_t py = 40;
+		for (int_t y = 100; y > 32; --y)
+			if (nether.getTile(0, y, 0) == 0 && nether.getTile(0, y + 1, 0) == 0 && nether.getTile(0, y - 1, 0) != 0)
+			{
+				py = y;
+				break;
+			}
+		auto player = std::make_shared<Player>(nether);
+		player->moveTo(0.5, py + 1.62, 0.5, 0.0f, 0.0f);
+		nether.addEntity(player);
+		for (int_t i = 0; i < 1200; ++i)
+			nether.tick();
+		int_t pigmen = 0, ghasts = 0;
+		for (const auto &entity : nether.entities)
+		{
+			pigmen += std::dynamic_pointer_cast<PigZombie>(entity) != nullptr;
+			ghasts += std::dynamic_pointer_cast<Ghast>(entity) != nullptr;
+		}
+		std::cerr << "structure-smoke: nether players " << nether.players.size() << ", zombie pigmen " << pigmen << ", ghasts " << ghasts << std::endl;
+		ok &= expect(pigmen > 0, "zombie pigmen should spawn in the nether around a player within a minute");
 	}
 
 	std::cerr << "structure-smoke: blaze and magma cube" << std::endl;

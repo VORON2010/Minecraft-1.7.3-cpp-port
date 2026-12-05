@@ -43,6 +43,8 @@ public:
 	ArmorSlot(IInventory &inventory, int_t slotIndex, int_t x, int_t y, int_t armorType);
 	int_t getMaxStackSize() const override;
 	bool mayPlace(const ItemInstance &item) const override;
+	// 1.5.2 ArmorItem.EMPTY_SLOTS, laid into column 15 of items.png
+	int_t getBackgroundIcon() const override { return 15 + armorType * 16; }
 };
 
 class CraftingSlot : public Slot
