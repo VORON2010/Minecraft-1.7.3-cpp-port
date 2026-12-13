@@ -1627,6 +1627,10 @@ void main()
 		// растения, листва, сущности: нормаль из глубины у них скачет от кадра к кадру,
 		// поэтому их тень считается без неё (иначе трава мерцает)
 		bool solidFace = (L.a & (F_OPAQUE | F_WATER)) != 0u || ((L.a & F_CUBE) != 0u && (L.a & F_ALPHA) == 0u) || (L.a & F_TINT) != 0u;
+		// за краем тома (дальше ~120 блоков) блоков в нём нет, но там горы и песок, а не трава:
+		// грань по нормали из глубины, иначе вся даль освещена плоско, как картон
+		if (outsideVol && !water)
+			solidFace = true;
 		vec3 trans = vec3(0.0);
 		float ndl = solidFace ? dot(n, ld) : 1.0;
 		if (dist < 160.0 && ndl > 0.02 && skyLight > 0.05)
@@ -1753,7 +1757,8 @@ void main()
 			if (front.r == 8u || front.r == 9u)
 			{
 				// под водой игра гасит небесный свет на 3 за блок, и дно у неё тёмное. здесь солнце
-				// доходит сквозь толщу (красное теряется первым), волны собирают его в жилки каустики
+)"
+	R"(				// доходит сквозь толщу (красное теряется первым), волны собирают его в жилки каустики
 				ivec3 fc = ivec3(floor(P + n * 0.3));
 				float depthW = 0.5;
 				for (int k = 1; k <= 12; k++)
@@ -1763,8 +1768,7 @@ void main()
 						break;
 					depthW += 1.0;
 				}
-)"
-	R"(				vec3 att = exp(-depthW * vec3(0.30, 0.08, 0.06));
+				vec3 att = exp(-depthW * vec3(0.30, 0.08, 0.06));
 				vec3 alb = min(sceneLin * 3.0, vec3(1.0));
 				float nd = solidFace ? max(dot(n, ld), 0.0) : 0.6;
 				vec2 cp = vec2(uCamBlock.xz & 1023) + P.xz;
@@ -1990,7 +1994,8 @@ void main()
 			for (int i = 0; i < VS; i++)
 			{
 				// шаги гуще у глаза: ближние столбы чёткие
-				float f = (float(i) + vjit) / float(VS);
+)"
+	R"(				float f = (float(i) + vjit) / float(VS);
 				float t = len * f * f;
 				float w = 2.0 * f;
 				float v = sunVis(eye + dir * t, uSunDir, 64.0);
@@ -1998,8 +2003,7 @@ void main()
 				lit += v * w * exp(-t * 0.035);
 				sw += w;
 				litN += v;
-)"
-	R"(				if (prevV >= 0.0)
+				if (prevV >= 0.0)
 					flips += abs(v - prevV);
 				prevV = v;
 			}
