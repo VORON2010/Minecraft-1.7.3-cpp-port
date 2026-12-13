@@ -895,11 +895,12 @@ vec4 clouds(vec3 eye, vec3 dir, float tEnd, float jitter)
 	float ta = (CLOUD_BOTTOM - eyeY) / dir.y;
 	float tb = (CLOUD_TOP - eyeY) / dir.y;
 	float t0 = max(min(ta, tb), 0.0);
-	float t1 = min(max(ta, tb), min(tEnd, t0 + 2400.0));
+	float t1 = min(max(ta, tb), min(tEnd, t0 + 1800.0));
 	if (t1 <= t0 || t0 > 20000.0)
 		return vec4(0.0, 0.0, 0.0, 1.0);
 
-	const int STEPS = 40;
+	// шаг не длиннее ~22 блоков: иначе шум сдвига от кадра к кадру даёт штриховку, которую TAA не сводит
+	int STEPS = int(clamp((t1 - t0) / 22.0, 24.0, 72.0));
 	float dt = (t1 - t0) / float(STEPS);
 	float T = 1.0;
 	vec3 L = vec3(0.0);
@@ -911,8 +912,10 @@ vec4 clouds(vec3 eye, vec3 dir, float tEnd, float jitter)
 	// вперёд сильно (серебряный край у солнца), немного назад
 	float phase = 0.6 + 0.4 * mix(hgCloud(mu, 0.75), hgCloud(mu, -0.25), 0.3) * 4.0 * PI;
 	const float lstep[4] = float[](10.0, 30.0, 70.0, 150.0);
-	for (int i = 0; i < STEPS; i++)
+	for (int i = 0; i < 72; i++)
 	{
+		if (i >= STEPS)
+			break;
 		vec3 p = eye + dir * (t0 + (float(i) + jitter) * dt);
 		float d = cloudDensity(p);
 		if (d <= 0.0)
@@ -946,6 +949,23 @@ vec4 clouds(vec3 eye, vec3 dir, float tEnd, float jitter)
 	return vec4(L * fade, mix(1.0, T, fade));
 }
 
+// ---------------------------------------------------------------- дальняя земля
+// за краем прорисовки под горизонтом - не стена дымки, а земля, уходящая в воздух.
+// цвет - средняя трава/лес, свет как у блоков, воздушная перспектива та же, что у мира
+vec3 farGround(vec3 dir, float eyeY, float minDist)
+{
+	float h = max(eyeY - 63.0, 2.0);
+	float d = max(h / max(-dir.y, 1e-3), minDist);
+	vec3 alb = vec3(0.075, 0.105, 0.045);
+	vec3 ld = lightDir();
+	vec3 e = lightColor() * SUN_I * max(ld.y, 0.0) * 0.85 * (1.0 - 0.7 * uRain) + skyAmbient() * 2.2;
+	vec3 g = alb * e;
+	float k = mix(0.0016, 0.0055, uRain) * mix(1.0, 0.45, smoothstep(64.0, 140.0, eyeY));
+	vec3 T = exp(-d * k * vec3(0.62, 0.85, 1.25));
+	vec3 airCol = atmosphere(normalize(vec3(dir.x, 0.03, dir.z)));
+	return g * T + airCol * (1.0 - T);
+}
+
 // ---------------------------------------------------------------- вода
 
 float waveHeight(vec2 p)
@@ -965,7 +985,8 @@ float caustic(vec2 p)
 {
 	float t = uTime;
 	float n1 = texture(uNoise, vec3(p * 0.09 + vec2(t * 0.02, 0.0), t * 0.01)).r;
-	float n2 = texture(uNoise, vec3(p * 0.13 - vec2(0.0, t * 0.025), 0.37 + t * 0.012)).r;
+)"
+	R"(	float n2 = texture(uNoise, vec3(p * 0.13 - vec2(0.0, t * 0.025), 0.37 + t * 0.012)).r;
 	float a = abs(sin((p.x * 0.9 + p.y * 0.4) * 2.0 + n1 * 9.0 + t * 0.8));
 	float b = abs(sin((p.y * 0.9 - p.x * 0.5) * 2.0 + n2 * 9.0 - t * 0.7));
 	return pow(1.0 - a, 5.0) + pow(1.0 - b, 5.0);
@@ -992,8 +1013,7 @@ vec3 endSky(vec3 dir)
 	vec3 c = mix(low, high, smoothstep(-0.05, 0.75, dir.y));
 	// снизу, под островом, темнее
 	c *= mix(0.6, 1.0, smoothstep(-0.6, 0.0, dir.y));
-)"
-	R"(	// большие медленные разводы, еле заметные
+	// большие медленные разводы, еле заметные
 	float n = texture(uNoise, dir * 0.55 + vec3(uTime * 0.0012, 0.19, 0.37)).r;
 	return c * (0.9 + 0.2 * n);
 }
@@ -1225,6 +1245,38 @@ vec3 bumpNormal(uvec4 L, vec3 n, vec3 P, float strength, out float ao)
 }
 
 // видимость солнца из точки (одно число) - для объёмного света
+// затенение углов: блоки вокруг клетки перед гранью, как в игре, но плавно по грани.
+// GI в полразмера углы размывает, это возвращает чёткую темноту в стыках
+bool aoSolid(ivec3 c)
+{
+	uvec4 v = vox(c);
+	return v.r != 0u && (lut(v).a & F_OPAQUE) != 0u;
+}
+float voxelAo(vec3 P, vec3 n)
+{
+	vec3 an = abs(n);
+	vec3 t = an.x > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+	vec3 b = an.z > 0.5 ? vec3(0.0, 1.0, 0.0) : (an.x > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, 1.0));
+	ivec3 c = ivec3(floor(P + n * 0.5));
+	vec3 f = P - floor(P + n * 0.5);
+	float u = dot(f, t), w = dot(f, b);
+	ivec3 it = ivec3(t), ib = ivec3(b);
+	float s0 = aoSolid(c - it) ? 1.0 : 0.0, s1 = aoSolid(c + it) ? 1.0 : 0.0;
+	float s2 = aoSolid(c - ib) ? 1.0 : 0.0, s3 = aoSolid(c + ib) ? 1.0 : 0.0;
+	float c00 = aoSolid(c - it - ib) ? 1.0 : 0.0, c10 = aoSolid(c + it - ib) ? 1.0 : 0.0;
+	float c01 = aoSolid(c - it + ib) ? 1.0 : 0.0, c11 = aoSolid(c + it + ib) ? 1.0 : 0.0;
+	// вершина: две стороны и угол
+	float a00 = (s0 + s2 > 1.5) ? 3.0 : s0 + s2 + c00;
+	float a10 = (s1 + s2 > 1.5) ? 3.0 : s1 + s2 + c10;
+	float a01 = (s0 + s3 > 1.5) ? 3.0 : s0 + s3 + c01;
+	float a11 = (s1 + s3 > 1.5) ? 3.0 : s1 + s3 + c11;
+	// плавнее, чем линейно: темнота жмётся к самому стыку
+	vec2 q = vec2(u, w);
+	vec2 sq = q * q * (3.0 - 2.0 * q);
+	float a = mix(mix(a00, a10, sq.x), mix(a01, a11, sq.x), sq.y);
+	return 1.0 - a * 0.16;
+}
+
 float sunVis(vec3 q, vec3 l, float maxT)
 {
 	vec3 s = shadowTrace(q, l, maxT);
@@ -1334,7 +1386,8 @@ void main()
 			vec3 ld = normalize(END_UP);
 			float ndl = solidFace ? dot(n, ld) : 0.6;
 
-			// мягкая тень: два луча в широком конусе, купол большой
+)"
+	R"(			// мягкая тень: два луча в широком конусе, купол большой
 			float vis = 1.0;
 			if (ndl > 0.0 && dist < 150.0)
 			{
@@ -1368,8 +1421,7 @@ void main()
 	}
 
 	// стекло на фоне неба: в кадре игры за ним её небо (с её закатным веером), меняем на своё
-)"
-	R"(	if (!isSky && opaqueDepth >= 0.99999 && uUnderwater == 0)
+	if (!isSky && opaqueDepth >= 0.99999 && uUnderwater == 0)
 	{
 		// диск солнца игры не вычитаем, иначе за стеклом остаётся тёмный квадрат
 		vec3 behind = min(toLin(texture(uOpaque, vUv).rgb), toLin(uSkyColor) * 1.3 + 0.03);
@@ -1391,6 +1443,12 @@ void main()
 		// звёзды игры - крупные квадраты: свои
 		stars = starField(dir) * smoothstep(0.0, 0.25, dir.y + 0.1);
 		col = sky + stars * starK * (1.0 - uRain) + moonGlow(dir) + moonDisc(dir) + sunGlow(dir);
+		if (uUnderwater == 0 && dir.y < 0.0)
+		{
+			float below = 1.0 - smoothstep(-0.025, 0.0, dir.y);
+			float minD = uFogRange.y > uFogRange.x ? uFogRange.y : 256.0;
+			col = mix(col, farGround(dir, float(uCamBlock.y) + eye.y, minD), below);
+		}
 	}
 	else
 	{
@@ -1410,11 +1468,12 @@ void main()
 		float ndl = solidFace ? dot(n, ld) : 1.0;
 		if (dist < 160.0 && ndl > 0.02 && skyLight > 0.05)
 		{
-			vec3 start = solidFace ? P + n * 0.02 : P + ld * 0.04 + vec3(0.0, 0.02, 0.0);
+			bool leafy = (L.a & F_LEAF) != 0u;
+			vec3 start = solidFace ? P + n * 0.02 : P + ld * (leafy ? 0.55 : 0.04) + vec3(0.0, 0.02, 0.0);
 			vec3 tA = normalize(cross(ld, vec3(0.0, 1.0, 0.3)));
 			vec3 tB = cross(ld, tA);
 			float ang = jitter * 6.2831853;
-			float rad = sqrt(hash12(gl_FragCoord.xy * 0.37 + 11.0)) * 0.022;
+			float rad = leafy ? 0.0 : sqrt(hash12(gl_FragCoord.xy * 0.37 + 11.0)) * 0.022;
 			vec3 j1 = (tA * cos(ang) + tB * sin(ang)) * rad;
 			vec3 s1 = shadowTrace(start, normalize(ld + j1), 110.0);
 			vec3 s2 = shadowTrace(start, normalize(ld - j1), 110.0);
@@ -1465,6 +1524,8 @@ void main()
 				vec3 V = -dir;
 				float nv = max(dot(nb, V), 0.0);
 				vec3 gi = giAt(vUv, dist, gn, skyAmbient() * SKY_FILL * skyLight * skyLight);
+				if (solidFace && (L.a & F_OPAQUE) != 0u && dist < 48.0)
+					texAo *= mix(voxelAo(P, n), 1.0, smoothstep(32.0, 48.0, dist));
 				vec3 sunE = lc * lightI() * transFar * (uDimension == 0 ? cloudShadow(P, ld) : 1.0);
 				float ndlB = solidFace ? max(dot(nb, ld), 0.0) * step(0.0, ndl) : 0.7;
 				vec3 blkL = vec3(0.0);
@@ -1500,6 +1561,22 @@ void main()
 					float lum = dot(albT.rgb, vec3(0.333));
 					col += alb * smoothstep(0.45, 0.8, lum) * EMIT_I * 2.0;
 				}
+			}
+			else if (dist < 1.2 && uDimension == 0)
+			{
+				// предмет в руке: игра светит его по свету в клетке игрока, и в комнате или под водой
+				// он у неё почти чёрный, хотя стены вокруг освещены отскоками. снимаем её свет
+				// (рамп беты) и светим так же, как блоки: солнце с тенью, небо, факелы
+				vec2 se = smoothLight(eye);
+				float lv = max(se.y * mix(0.27, 1.0, dayK()), se.x);
+				float x = 1.0 - lv;
+				float gb = max((1.0 - x) / (x * 3.0 + 1.0), 0.05);
+				vec3 alb = min(sceneLin / pow(gb, 2.2), vec3(1.0));
+				vec3 sv = se.y > 0.05 ? shadowTrace(eye, ld, 110.0) : vec3(0.0);
+				vec3 E = lc * lightI() * sv * 0.55 * (uDimension == 0 ? cloudShadow(eye, ld) : 1.0)
+					+ skyAmbient() * SKY_FILL * se.y * se.y
+					+ TORCH_C * pow(se.x, 2.4) * BLK_I + MIN_AMB;
+				col = alb * E;
 			}
 			else
 			{
@@ -1540,7 +1617,8 @@ void main()
 				{
 					vec3 sky = atmosphere(rr) * mix(0.3, 1.0, skyLight) + lc * pow(max(dot(rr, ld), 0.0), 60.0) * 2.0;
 					float edge = smoothstep(0.0, 0.25, rr.y);
-					col = mix(deep, sky * toLin(vec3(0.75, 0.95, 1.0)), edge);
+)"
+	R"(					col = mix(deep, sky * toLin(vec3(0.75, 0.95, 1.0)), edge);
 				}
 			}
 
@@ -1600,8 +1678,7 @@ void main()
 				vec3 refl = atmosphere(r) * mix(0.15, 1.0, skyLight);
 				Hit rh = trace(P + n * 0.02, r, 48.0, 96);
 				if (rh.hit)
-)"
-	R"(					refl = hitRadiance(rh, P + n * 0.02, r, false);
+					refl = hitRadiance(rh, P + n * 0.02, r, false);
 				vec4 ssr = screenReflect(rel + n * 0.03, r, eyeRel);
 				refl = mix(refl, ssr.rgb, ssr.a);
 				if (metal)
@@ -1714,8 +1791,11 @@ void main()
 		vec3 T = exp(-dist * k * vec3(0.62, 0.85, 1.25));
 		vec3 airCol = atmosphere(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)));
 		col = col * T + airCol * 0.9 * (1.0 - T);
-		// у края прорисовки мир уходит в небо, а не в белую стену тумана
-		col = mix(col, airCol, smoothstep(0.4, 0.85, gameFog));
+		// у края прорисовки мир уходит в небо (выше горизонта) или в дальнюю землю (ниже), а не в стену тумана
+		vec3 edgeC = airCol;
+		if (dir.y < 0.0)
+			edgeC = mix(airCol, farGround(dir, float(uCamBlock.y) + eye.y, dist), 1.0 - smoothstep(-0.025, 0.0, dir.y));
+		col = mix(col, edgeC, smoothstep(0.4, 0.85, gameFog));
 		}
 	}
 
@@ -2197,7 +2277,7 @@ void main()
 				float motion = length((puv - uv) * vec2(res));
 				float gamma = mix(2.0, 1.1, clamp(motion / 2.0, 0.0, 1.0));
 				hist = fromYCoCg(clamp(toYCoCg(hist), m1 - sigma * gamma, m1 + sigma * gamma));
-				float a = mix(0.08, 0.2, clamp(motion / 8.0, 0.0, 1.0));
+				float a = mix(0.05, 0.2, clamp(motion / 8.0, 0.0, 1.0));
 				outc = mix(hist, cur, a);
 			}
 		}
