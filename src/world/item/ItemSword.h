@@ -14,6 +14,7 @@ public:
 	bool hurtEnemy(ItemInstance &stack, Entity &target, Entity &attacker) const override;
 	bool mineBlock(ItemInstance &stack, int_t tile, int_t x, int_t y, int_t z, Entity &miner) const override;
 	bool isFull3D() const override { return true; }
+	int_t getDamage() const { return weaponDamage; }
 	int_t getEnchantmentValue() const override { return toolEnchantmentValue(material); }
 	bool isValidRepairItem(const ItemInstance &stack, const ItemInstance &material) const override;
 	void use(ItemInstance &stack, Level &level, Player &player) const override;

@@ -6,4 +6,5 @@ class SkeletonModel : public HumanoidModel
 {
 public:
 	SkeletonModel();
+	explicit SkeletonModel(float g);
 };

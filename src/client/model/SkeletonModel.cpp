@@ -1,8 +1,12 @@
 #include "client/model/SkeletonModel.h"
 
-SkeletonModel::SkeletonModel()
+SkeletonModel::SkeletonModel() : SkeletonModel(0.0f)
 {
-	float g = 0.0f;
+}
+
+// 1.5.2 SkeletonModel(reduction): a ZombieModel with thin limbs
+SkeletonModel::SkeletonModel(float g) : HumanoidModel(g, 0.0f, 64, 32)
+{
 	arm0 = Cube(40, 16);
 	arm0.addBox(-1.0f, -2.0f, -1.0f, 2, 12, 2, g);
 	arm0.setPos(-5.0f, 2.0f, 0.0f);

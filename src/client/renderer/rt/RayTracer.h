@@ -30,6 +30,11 @@ public:
 	void captureOpaque();
 	/// мир нарисован: проход трассировки в обычный кадровый буфер.
 	void composite(Minecraft &mc, float a);
+	/// сдвиг проекции этого кадра на долю пикселя (для TAA), в единицах NDC.
+	void projectionJitter(int w, int h, float &jx, float &jy) const;
+	/// после composite: дождь и снег рисуются поверх готового кадра, глубина - сцены.
+	void beginRain();
+	void endRain();
 
 	/// блоки в этом прямоугольнике поменялись.
 	void markDirty(int x0, int z0, int x1, int z1);
@@ -54,6 +59,40 @@ private:
 	unsigned int program = 0;
 	unsigned int finalProgram = 0;
 	unsigned int terrainProgram = 0;
+	unsigned int giProgram = 0;
+	unsigned int adaptProgram = 0;
+	// небо: карта по направлениям (рассеяние в атмосфере), считается раз в кадр
+	static constexpr int SKY_W = 192;
+	static constexpr int SKY_H = 108;
+	unsigned int skyProgram = 0, skyFbo = 0, skyTex = 0;
+	// атмосфера: пропускание 256x64 и многократное рассеяние 32x32, пересчёт при смене погоды
+	unsigned int transProgram = 0, transFbo = 0, transTex = 0;
+	unsigned int msProgram = 0, msFbo = 0, msTex = 0;
+	float atmoRain = -1.0f;
+	unsigned int rainProgram = 0;
+	// шумодав непрямого света (половинное разрешение), два набора для проходов
+	unsigned int atrousProgram = 0, atrousFbo[2] = {}, atrousTex[2] = {};
+	// TAA: история в полном разрешении, текущая и прошлая
+	unsigned int taaProgram = 0, taaFbo[2] = {}, taaTex[2] = {};
+	int taaCur = 0;
+	bool taaValid = false;
+	float taaPrevVP[16] = {};
+	double taaPrevCam[3] = {};
+	float jitterNdc[2] = {};
+	const Level *prevTaaLevel = nullptr;
+	// экспозиция (адаптация глаза), 1x1, два набора
+	unsigned int expFbo[2] = {}, expTex[2] = {};
+	int expCur = 0;
+	// цвет поверхности без света (второй выход кадра, пишет шейдер чанков)
+	unsigned int albedoTex = 0;
+	// непрямой свет, половинное разрешение, два набора: текущий и прошлый кадр
+	unsigned int giFbo[2] = {}, giTex[2] = {}, geomTex[2] = {};
+	int giW = 0, giH = 0, giCur = 0;
+	bool histValid = false;
+	float prevViewProj[16] = {};
+	int prevCamBlock[3] = {};
+	float prevCamFrac[3] = {};
+	const Level *prevLevel = nullptr;
 	unsigned int opaqueFbo = 0, opaqueColor = 0, opaqueDepth = 0;
 	unsigned int hdrFbo = 0, hdrTex = 0;
 	unsigned int vao = 0;

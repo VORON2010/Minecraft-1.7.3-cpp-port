@@ -127,6 +127,8 @@ class PathNavigation
 
 public:
 	PathNavigation(Mob &mob, Level &level, float maxDist) : mob(mob), level(level), maxDist(maxDist) {}
+	// 1.5.2 getFollowRange: how far the mob searches for a path
+	void setMaxDist(float value) { maxDist = value; }
 
 	void setAvoidWater(bool value) { avoidWater = value; }
 	bool getAvoidWater() const { return avoidWater; }

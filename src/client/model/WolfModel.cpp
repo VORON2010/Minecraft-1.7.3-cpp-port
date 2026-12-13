@@ -73,11 +73,11 @@ void WolfModel::render(float time, float r, float bob, float yRot, float xRot, f
 
 void WolfModel::prepare(Wolf &wolf, float time, float speed, float a)
 {
-	if (wolf.isWolfAngry())
+	if (wolf.isAngry())
 		tail.yRot = 0.0f;
 	else
 		tail.yRot = Mth::cos(time * 0.6662f) * 1.4f * speed;
-	if (wolf.isWolfSitting())
+	if (wolf.isSitting())
 	{
 		mane.setPos(-1.0f, 16.0f, -3.0f);
 		mane.xRot = Mth::PI * 0.4f;
@@ -111,19 +111,14 @@ void WolfModel::prepare(Wolf &wolf, float time, float speed, float a)
 		leg4.xRot = Mth::cos(time * 0.6662f) * 1.4f * speed;
 	}
 
-	float headRoll = wolf.getInterestedAngle(a) + wolf.getShakeAngle(a, 0.0f);
+	float headRoll = wolf.getHeadRollAngle(a) + wolf.getBodyRollAngle(a, 0.0f);
 	head.zRot = headRoll;
 	rightEar.zRot = headRoll;
 	leftEar.zRot = headRoll;
 	snout.zRot = headRoll;
-	mane.zRot = wolf.getShakeAngle(a, -0.08f);
-	body.zRot = wolf.getShakeAngle(a, -0.16f);
-	tail.zRot = wolf.getShakeAngle(a, -0.2f);
-	if (wolf.getWolfShaking())
-	{
-		float shade = wolf.getBrightness(a) * wolf.getShadingWhileShaking(a);
-		glColor3f(shade, shade, shade);
-	}
+	mane.zRot = wolf.getBodyRollAngle(a, -0.08f);
+	body.zRot = wolf.getBodyRollAngle(a, -0.16f);
+	tail.zRot = wolf.getBodyRollAngle(a, -0.2f);
 }
 
 void WolfModel::setupAnim(float time, float r, float bob, float yRot, float xRot, float scale)

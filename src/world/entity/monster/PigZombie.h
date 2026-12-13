@@ -15,7 +15,12 @@ public:
 	void tick() override;
 	bool hurt(Entity *source, int_t damage) override;
 	bool canSpawn() override;
-	ItemInstance *getCarriedItem() override;
+	// 1.5.2 ZombiePigmanEntity.aiEnabled: still the old AI
+	bool useNewAi() override { return false; }
+	jstring getTexture() override { return u"/mob/pigzombie.png"; }
+	bool interact(Player &player) override { (void)player; return false; }
+	void setEntityVariety() override;
+	int_t getAttackDamage(Entity &target) override;
 
 protected:
 	void addAdditionalSaveData(CompoundTag &tag) override;
@@ -26,6 +31,8 @@ protected:
 	jstring getDeathSound() override;
 	int_t getDeathLoot() override;
 	void dropDeathLoot() override;
+	void dropRareDeathLoot(int_t chance) override;
+	void populateDefaultEquipmentSlots() override;
 
 private:
 	void becomeAngryAt(Entity &target);

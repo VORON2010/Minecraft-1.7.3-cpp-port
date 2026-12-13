@@ -210,3 +210,8 @@ void Sheep::playStepSound(int_t x, int_t y, int_t z, int_t tile)
 	(void)x; (void)y; (void)z; (void)tile;
 	level.playSoundAtEntity(*this, u"mob.sheep.step", 0.15f, 1.0f);
 }
+
+void Sheep::setEntityVariety()
+{
+	setFleeceColor(getRandomFleeceColor(level.random));
+}

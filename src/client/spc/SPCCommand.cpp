@@ -570,6 +570,16 @@ std::shared_ptr<Entity> createSpawnEntity(Level &level, const jstring &name)
 	if (key == u"magmacube" || key == u"lavaslime") return std::make_shared<LavaSlime>(level);
 	if (key == u"cavespider") return std::make_shared<CaveSpider>(level);
 	if (key == u"silverfish") return std::make_shared<Silverfish>(level);
+	if (key == u"ocelot" || key == u"cat") key = u"ozelot";
+	if (key == u"irongolem") key = u"villagergolem";
+	if (key == u"wither") key = u"witherboss";
+	// any other registered mob by its save name
+	for (int_t id = 50; id < 128; ++id)
+	{
+		jstring encodeId = EntityIO::getEncodeId(id);
+		if (!encodeId.empty() && normalizeName(encodeId) == key)
+			return EntityIO::newEntity(id, level);
+	}
 	return nullptr;
 }
 

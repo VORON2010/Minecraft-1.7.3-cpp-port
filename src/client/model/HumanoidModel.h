@@ -20,10 +20,14 @@ public:
 	bool holdingRightHand = false;
 	bool sneaking = false;
 	bool zombieArms = false;
+	// 1.5.2 aimingBow: both arms follow the head, the left one turned in
+	bool aimingBow = false;
 
 	HumanoidModel();
 	HumanoidModel(float g);
 	HumanoidModel(float g, float yOffset);
+	// 1.5.2 BipedModel(reduction, offset, textureWidth, textureHeight)
+	HumanoidModel(float g, float yOffset, int_t texW, int_t texH);
 
 	void render(float time, float r, float bob, float yRot, float xRot, float scale) override;
 	void setupAnim(float time, float r, float bob, float yRot, float xRot, float scale) override;

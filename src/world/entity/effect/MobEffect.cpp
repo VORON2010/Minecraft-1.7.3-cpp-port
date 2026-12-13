@@ -24,6 +24,7 @@ MobEffect MobEffect::nightVision(16, false, 2039713, u"potion.nightVision", 4, 1
 MobEffect MobEffect::hunger(17, true, 5797459, u"potion.hunger", 1, 1);
 MobEffect MobEffect::weakness(18, true, 4738376, u"potion.weakness", 5, 0);
 MobEffect MobEffect::poison(19, true, 5149489, u"potion.poison", 6, 0, false, 0.25);
+MobEffect MobEffect::wither(20, true, 3484199, u"potion.wither", 1, 2, false, 0.25);
 
 MobEffect::MobEffect(int_t id, bool harmful, int_t color, const jstring &descriptionId, int_t iconX, int_t iconY, bool instant, double durationModifier)
 	: id(id), descriptionId(descriptionId), harmful(harmful), instant(instant), color(color)
@@ -45,6 +46,10 @@ void MobEffect::applyEffectTick(Mob &mob, int_t amplifier) const
 	{
 		if (mob.health > 1)
 			mob.hurtByMagic(nullptr, 1);
+	}
+	else if (id == wither.id)
+	{
+		mob.hurtByWither(1);
 	}
 	else if (id == hunger.id)
 	{
@@ -77,6 +82,11 @@ bool MobEffect::isDurationEffectTick(int_t duration, int_t amplifier) const
 	if (id == regeneration.id || id == poison.id)
 	{
 		int_t interval = 25 >> amplifier;
+		return interval > 0 ? duration % interval == 0 : true;
+	}
+	if (id == wither.id)
+	{
+		int_t interval = 40 >> amplifier;
 		return interval > 0 ? duration % interval == 0 : true;
 	}
 	return id == hunger.id;

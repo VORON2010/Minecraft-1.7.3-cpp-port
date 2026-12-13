@@ -1,6 +1,8 @@
 #include <unordered_set>
 #include "world/level/tile/VineTile.h"
 #include "world/level/Level.h"
+#include "world/entity/player/Player.h"
+#include "world/item/ItemInstance.h"
 #include "world/level/SpawnerAnimals.h"
 #include "MinecraftException.h"
 
@@ -24,6 +26,7 @@
 #include "world/entity/animal/Pig.h"
 #include "world/entity/animal/Sheep.h"
 #include "world/entity/animal/Squid.h"
+#include "world/entity/ambient/Bat.h"
 #include "world/entity/animal/Wolf.h"
 #include "world/entity/monster/Creeper.h"
 #include "world/entity/monster/Monster.h"
@@ -1294,13 +1297,28 @@ std::shared_ptr<Player> Level::getNearestAttackablePlayer(Entity &entity, double
 	std::shared_ptr<Player> nearest;
 	for (const auto &player : players)
 	{
-		if (player->abilities.invulnerable)
+		if (player->abilities.invulnerable || !player->isAlive())
 			continue;
 		double dx = player->x - entity.x;
 		double dy = player->y - entity.y;
 		double dz = player->z - entity.z;
 		double distance = dx * dx + dy * dy + dz * dz;
-		if ((radius < 0.0 || distance < radius * radius) && (bestDistance == -1.0 || distance < bestDistance))
+		// 1.5.2 getNearestPlayerToAttack: sneaking and invisible players are noticed closer
+		double range = radius;
+		if (player->isSneaking())
+			range = radius * 0.8f;
+		if (player->isInvisible())
+		{
+			int_t worn = 0;
+			for (const ItemInstance &armor : player->inventory.armorInventory)
+				if (!armor.isEmpty())
+					++worn;
+			float ratio = static_cast<float>(worn) / 4.0f;
+			if (ratio < 0.1f)
+				ratio = 0.1f;
+			range *= 0.7f * ratio;
+		}
+		if ((radius < 0.0 || distance < range * range) && (bestDistance == -1.0 || distance < bestDistance))
 		{
 			bestDistance = distance;
 			nearest = player;
@@ -2447,6 +2465,7 @@ namespace
 		Monster,
 		Creature,
 		WaterCreature,
+		Ambient,
 	};
 
 	bool isCreatureEntity(Entity &entity)
@@ -2457,6 +2476,11 @@ namespace
 	bool isWaterCreatureEntity(Entity &entity)
 	{
 		return dynamic_cast<Squid *>(&entity) != nullptr;
+	}
+
+	bool isAmbientEntity(Entity &entity)
+	{
+		return dynamic_cast<Bat *>(&entity) != nullptr;
 	}
 
 	bool isMonsterEntity(Entity &entity)
@@ -2472,14 +2496,17 @@ namespace
 		const Material *creatureMaterial;
 		bool peacefulCreature;
 		bool (*countPredicate)(Entity &);
+		bool rare;
 	};
 
-	const std::array<NaturalCreatureType, 3> &getNaturalCreatureTypes()
+	// 1.5.2 MobCategory
+	const std::array<NaturalCreatureType, 4> &getNaturalCreatureTypes()
 	{
-		static const std::array<NaturalCreatureType, 3> types = {{
-			{ NaturalCreatureCategory::Monster, 70, &Material::air, false, isMonsterEntity },
-			{ NaturalCreatureCategory::Creature, 15, &Material::air, true, isCreatureEntity },
-			{ NaturalCreatureCategory::WaterCreature, 5, &Material::water, true, isWaterCreatureEntity },
+		static const std::array<NaturalCreatureType, 4> types = {{
+			{ NaturalCreatureCategory::Monster, 70, &Material::air, false, isMonsterEntity, false },
+			{ NaturalCreatureCategory::Creature, 10, &Material::air, true, isCreatureEntity, true },
+			{ NaturalCreatureCategory::Ambient, 15, &Material::air, true, isAmbientEntity, false },
+			{ NaturalCreatureCategory::WaterCreature, 5, &Material::water, true, isWaterCreatureEntity, false },
 		}};
 		return types;
 	}
@@ -2490,6 +2517,8 @@ namespace
 			return MobCategory::Monster;
 		if (category == NaturalCreatureCategory::Creature)
 			return MobCategory::Creature;
+		if (category == NaturalCreatureCategory::Ambient)
+			return MobCategory::Ambient;
 		return MobCategory::WaterCreature;
 	}
 
@@ -2503,27 +2532,16 @@ namespace
 
 	void naturalSpawnSpecificInit(const std::shared_ptr<Mob> &entity, Level &level, float x, float y, float z)
 	{
-		std::shared_ptr<Spider> spider = std::dynamic_pointer_cast<Spider>(entity);
-		if (spider != nullptr)
-		{
-			if (level.random.nextInt(100) == 0)
-			{
-				std::shared_ptr<Skeleton> skeleton = std::make_shared<Skeleton>(level);
-				skeleton->moveTo(x, y, z, entity->yRot, 0.0f);
-				level.addEntity(skeleton);
-				skeleton->ride(entity);
-			}
-		}
-		else
-		{
-			std::shared_ptr<Sheep> sheep = std::dynamic_pointer_cast<Sheep>(entity);
-			if (sheep != nullptr)
-				sheep->setFleeceColor(Sheep::getRandomFleeceColor(level.random));
-		}
+		(void)level;
+		(void)x;
+		(void)y;
+		(void)z;
+		// 1.5.2 NaturalSpawner.postSpawnEntity: spider jockeys and sheep colours live in setEntityVariety
+		entity->setEntityVariety();
 	}
 
 
-	int_t performNaturalSpawningImpl(Level &level, bool spawnHostileMobs, bool spawnPeacefulMobs)
+	int_t performNaturalSpawningImpl(Level &level, bool spawnHostileMobs, bool spawnPeacefulMobs, bool spawnRare)
 	{
 		if (!spawnHostileMobs && !spawnPeacefulMobs)
 			return 0;
@@ -2557,6 +2575,7 @@ namespace
 		{
 			if ((creatureType.peacefulCreature && !spawnPeacefulMobs)
 				|| (!creatureType.peacefulCreature && !spawnHostileMobs)
+				|| (creatureType.rare && !spawnRare)
 				|| level.countConditionOf(creatureType.countPredicate) > javaIntMultiply(
 					creatureType.maxNumberOfCreature, eligibleChunksForSpawning.size()) / 256)
 				continue;
@@ -2656,9 +2675,9 @@ namespace
 	}
 }
 
-int_t SpawnerAnimals::performSpawning(Level &level, bool spawnHostileMobs, bool spawnPeacefulMobs)
+int_t SpawnerAnimals::performSpawning(Level &level, bool spawnHostileMobs, bool spawnPeacefulMobs, bool spawnRare)
 {
-	return performNaturalSpawningImpl(level, spawnHostileMobs, spawnPeacefulMobs);
+	return performNaturalSpawningImpl(level, spawnHostileMobs, spawnPeacefulMobs, spawnRare);
 }
 
 // NaturalSpawner.populateChunk from 1.0: animals placed once when a chunk is decorated
@@ -2753,7 +2772,7 @@ void Level::tick()
 	}
 
 	if (!isOnline)
-		SpawnerAnimals::performSpawning(*this, spawnEnemies, spawnFriendlies);
+		SpawnerAnimals::performSpawning(*this, spawnEnemies, spawnFriendlies, time % 400 == 0);
 	chunkSource->tick();
 
 	int_t newDarken = getSkyDarken(1.0f);

@@ -1,4 +1,5 @@
 #include "client/particle/TerrainParticle.h"
+#include "world/level/tile/GrassTile.h"
 
 #include "client/renderer/Tesselator.h"
 #include "world/level/Level.h"
@@ -60,4 +61,15 @@ void TerrainParticle::render(Tesselator &t, float a, float xa, float ya, float z
 	t.vertexUV(x - xa * r + xa2 * r, y + ya * r, z - za * r + za2 * r, u0, v0);
 	t.vertexUV(x + xa * r + xa2 * r, y + ya * r, z + za * r + za2 * r, u1, v0);
 	t.vertexUV(x + xa * r - xa2 * r, y - ya * r, z + za * r - za2 * r, u1, v1);
+}
+
+TerrainParticle &TerrainParticle::tintForData(int_t data)
+{
+	if (tile == &Tile::grass)
+		return *this;
+	int_t col = tile->getItemColor(data);
+	rCol *= ((col >> 16) & 0xFF) / 255.0f;
+	gCol *= ((col >> 8) & 0xFF) / 255.0f;
+	bCol *= (col & 0xFF) / 255.0f;
+	return *this;
 }

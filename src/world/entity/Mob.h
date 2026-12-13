@@ -7,6 +7,7 @@
 #include "world/phys/AABB.h"
 #include "world/phys/HitResult.h"
 #include "world/entity/effect/MobEffect.h"
+#include "world/item/ItemInstance.h"
 
 #include "java/Type.h"
 #include "java/Math.h"
@@ -148,7 +149,7 @@ protected:
 public:
 	bool hasEffect(const MobEffect &effect) const;
 	const MobEffectInstance *getEffect(const MobEffect &effect) const;
-	void addEffect(const MobEffectInstance &effect);
+	virtual void addEffect(const MobEffectInstance &effect);
 	void removeEffect(int_t id);
 	void removeAllEffects();
 	const std::map<int_t, MobEffectInstance> &getActiveEffects() const { return activeEffects; }
@@ -228,6 +229,7 @@ private:
 	std::weak_ptr<Mob> attackTargetMob;
 	std::weak_ptr<Mob> lastHurtByMob;
 	int_t lastHurtByMobTime = 0;
+	std::weak_ptr<Mob> lastHurtMob;
 
 public:
 	bool handSwinging = false;
@@ -238,8 +240,13 @@ public:
 	virtual void setAttackTarget(const std::shared_ptr<Mob> &target) { attackTargetMob = target; }
 	std::shared_ptr<Mob> getLastHurtByMob() const;
 	void setLastHurtByMob(const std::shared_ptr<Mob> &mob);
+	// 1.5.2 lastAttackedMob: who this mob hit last (a tamed wolf joins its owner's fight)
+	std::shared_ptr<Mob> getLastHurtMob() const { return lastHurtMob.lock(); }
+	void setLastHurtMob(const std::shared_ptr<Mob> &mob) { if (mob != nullptr) lastHurtMob = mob; }
 	// 1.5.2 tryDamage: the melee goals hit through this
 	virtual bool doHurtTarget(Entity &target) { (void)target; return false; }
+	// 1.5.2 LivingEntity.pushAway: this mob pushes a neighbour it touches
+	virtual void doPush(Entity &entity);
 	// 1.5.2 onKill
 	virtual void killed(Mob &victim) { (void)victim; }
 	// 1.5.2 canExplode(Class): may this mob go after that one
@@ -247,6 +254,9 @@ public:
 	// 1.5.2 swingArm / updateArmSwing
 	void swingArm();
 	void updateArmSwing();
+	bool armSwinging = false;
+	int_t armSwingTicks = 0;
+	int_t getArmSwingDuration();
 	// 1.5.2 dropRareItem: one in forty when a player got the kill
 	virtual void dropRareDeathLoot(int_t chance) { (void)chance; }
 	// 1.5.2 DamageSource.magic / wither (hurtByMagic sets the first)
@@ -346,6 +356,7 @@ public:
 	virtual void beforeRemove();
 
 	virtual bool canSpawn();
+	virtual float getVoicePitch();
 
 protected:
 	virtual void outOfWorld() override;
@@ -361,6 +372,33 @@ public:
 	virtual int_t getMaxSpawnClusterSize();
 
 	virtual ItemInstance *getCarriedItem();
+
+	// 1.5.2 equipment: 0 the hand, 1 boots, 2 leggings, 3 chestplate, 4 helmet
+	ItemInstance *getEquipment(int_t slot);
+	ItemInstance *getArmor(int_t slot) { return getEquipment(slot + 1); }
+	virtual void setEquipment(int_t slot, const ItemInstance &item);
+	void clearEquipment(int_t slot) { equipment[slot] = ItemInstance(); }
+	void setDropChance(int_t slot, float chance) { equipmentDropChance[slot] = chance; }
+	bool canPickUpLoot() const { return pickUpLoot; }
+	void setCanPickUpLoot(bool value) { pickUpLoot = value; }
+	bool isPersistenceRequired() const { return persistenceRequired; }
+	virtual int_t getArmorValue();
+	static int_t getEquipmentSlotForItem(const ItemInstance &item);
+	static Item *getArmorItemForSlot(int_t slot, int_t tier);
+
+protected:
+	ItemInstance equipment[5];
+	float equipmentDropChance[5] = {0.085f, 0.085f, 0.085f, 0.085f, 0.085f};
+	bool pickUpLoot = false;
+	bool persistenceRequired = false;
+	int_t armorDamageSpill = 0;
+
+	void dropEquipment(bool hitByPlayer, int_t looting);
+	virtual void populateDefaultEquipmentSlots();
+	void populateDefaultEquipmentEnchantments();
+	void pickUpNearbyLoot();
+
+public:
 	bool hasCurrentTarget() const;
 	std::shared_ptr<Entity> getCurrentTarget() const;
 	virtual void handleEntityEvent(byte_t event) override;

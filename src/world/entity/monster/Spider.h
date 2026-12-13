@@ -11,6 +11,7 @@ public:
 	jstring getEncodeId() const override { return u"Spider"; }
 	double getRideHeight() override;
 	bool onLadder() override;
+	void setEntityVariety() override;
 	bool canBeAffected(const MobEffectInstance &effect) override { return effect.getId() != MobEffect::poison.id && Monster::canBeAffected(effect); }
 
 protected:

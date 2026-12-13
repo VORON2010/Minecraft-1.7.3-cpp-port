@@ -25,6 +25,8 @@ enum class EnchantmentCategory
 	ARMOR_HEAD,
 	WEAPON,
 	DIGGER,
+	// 1.1 bows
+	BOW,
 };
 
 bool canEnchant(EnchantmentCategory category, const Item &item);
@@ -62,6 +64,11 @@ public:
 	static Enchantment untouching;
 	static Enchantment durability;
 	static Enchantment lootBonusDigger;
+	// 1.1 bow enchantments
+	static Enchantment arrowDamage;
+	static Enchantment arrowKnockback;
+	static Enchantment arrowFire;
+	static Enchantment arrowInfinite;
 
 	enum class Kind
 	{
@@ -75,6 +82,10 @@ public:
 		DIGGING,
 		UNTOUCHING,
 		DURABILITY,
+		ARROW_DAMAGE,
+		ARROW_KNOCKBACK,
+		ARROW_FIRE,
+		ARROW_INFINITE,
 	};
 
 	const int_t id;
@@ -111,6 +122,8 @@ public:
 	static int_t getEnchantmentLevel(int_t id, const ItemInstance *item);
 	static int_t getDamageProtection(InventoryPlayer &inventory, DamageKind kind, bool projectile);
 	static int_t getDamageBonus(InventoryPlayer &inventory, Mob &target);
+	// 1.5.2 modifyDamage for a mob attacking with whatever it holds
+	static int_t getDamageBonus(const ItemInstance *held, Mob &target);
 	static int_t getKnockbackBonus(InventoryPlayer &inventory);
 	static int_t getFireAspect(InventoryPlayer &inventory);
 	static int_t getOxygenBonus(InventoryPlayer &inventory);
@@ -124,6 +137,8 @@ public:
 	static int_t getEnchantmentCost(Random &random, int_t slot, int_t bookcases, const ItemInstance &item);
 	static std::vector<Entry> selectEnchantment(Random &random, const ItemInstance &item, int_t cost);
 	static std::map<int_t, Entry> getAvailableEnchantmentResults(int_t value, const ItemInstance &item);
+	// 1.5.2 addRandomEnchantment: what a mob spawns with, or a villager trades
+	static ItemInstance &enchantItem(Random &random, ItemInstance &item, int_t cost);
 
 private:
 	static int_t getHighestLevel(int_t id, InventoryPlayer &inventory);

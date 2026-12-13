@@ -41,6 +41,14 @@
 #include "world/entity/monster/Enderman.h"
 #include "client/renderer/entity/SlimeRenderer.h"
 #include "client/renderer/entity/WolfRenderer.h"
+#include "client/renderer/entity/OcelotRenderer.h"
+#include "client/renderer/entity/WitchRenderer.h"
+#include "client/renderer/entity/WitherRenderer.h"
+#include "world/entity/boss/Wither.h"
+#include "world/entity/projectile/WitherSkull.h"
+#include "client/renderer/entity/BatRenderer.h"
+#include "world/entity/ambient/Bat.h"
+#include "world/entity/monster/Witch.h"
 #include "client/renderer/entity/GiantRenderer.h"
 #include "client/renderer/entity/FireballRenderer.h"
 #include "client/renderer/entity/FishingHookRenderer.h"
@@ -51,15 +59,19 @@
 #include "client/renderer/entity/TNTPrimedRenderer.h"
 #include "client/renderer/entity/MobRenderer.h"
 #include "client/renderer/entity/HumanoidMobRenderer.h"
+#include "client/renderer/entity/ZombieRenderer.h"
 #include "client/model/CowModel.h"
 #include "client/model/HumanoidModel.h"
 #include "client/model/SkeletonModel.h"
+#include "client/renderer/entity/SkeletonRenderer.h"
 #include "world/entity/animal/Chicken.h"
 #include "world/entity/animal/Cow.h"
 #include "world/entity/animal/Pig.h"
 #include "world/entity/animal/Sheep.h"
 #include "world/entity/animal/Squid.h"
 #include "world/entity/animal/Wolf.h"
+#include "world/entity/animal/Ocelot.h"
+#include "world/entity/animal/IronGolem.h"
 #include "world/entity/item/EntityBoat.h"
 #include "world/entity/item/EntityItem.h"
 #include "world/entity/item/FallingTile.h"
@@ -262,21 +274,15 @@ MobRenderer &EntityRenderDispatcher::getCowRenderer()
 
 HumanoidMobRenderer &EntityRenderDispatcher::getZombieRenderer()
 {
-	static HumanoidMobRenderer renderer(instance, true, false);
+	static ZombieRenderer renderer(instance);
 	return renderer;
 }
 
 HumanoidMobRenderer &EntityRenderDispatcher::getSkeletonRenderer()
-	{
-		static HumanoidMobRenderer renderer(instance, true, true);
-		static bool initialized = false;
-		if (!initialized)
-		{
-			renderer.setModel(std::make_shared<SkeletonModel>());
-			initialized = true;
-		}
-		return renderer;
-	}
+{
+	static SkeletonRenderer renderer(instance);
+	return renderer;
+}
 
 HumanoidMobRenderer &EntityRenderDispatcher::getPigZombieRenderer()
 	{
@@ -333,6 +339,23 @@ void EntityRenderDispatcher::render(Entity &entity, double x, double y, double z
 	if (dynamic_cast<EntityArrow *>(&entity) != nullptr)
 	{
 		ArrowRenderer &renderer = getArrowRenderer();
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+
+	if (dynamic_cast<WitherSkull *>(&entity) != nullptr)
+	{
+		static WitherSkullRenderer renderer(instance);
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+
+	// the small fireball is a fireball too, so it is checked first
+	if (dynamic_cast<SmallFireball *>(&entity) != nullptr)
+	{
+		static FireballRenderer renderer(instance, 0.5f);
 		renderer.render(entity, x, y, z, rot, a);
 		renderer.postRender(entity, x, y, z, rot, a);
 		return;
@@ -524,14 +547,6 @@ void EntityRenderDispatcher::render(Entity &entity, double x, double y, double z
 		return;
 	}
 
-	if (dynamic_cast<SmallFireball *>(&entity) != nullptr)
-	{
-		static FireballRenderer renderer(instance, 0.5f);
-		renderer.render(entity, x, y, z, rot, a);
-		renderer.postRender(entity, x, y, z, rot, a);
-		return;
-	}
-
 	if (dynamic_cast<Villager *>(&entity) != nullptr)
 	{
 		VillagerRenderer &renderer = getVillagerRenderer();
@@ -609,6 +624,46 @@ void EntityRenderDispatcher::render(Entity &entity, double x, double y, double z
 	if (dynamic_cast<Sheep *>(&entity) != nullptr)
 	{
 		SheepRenderer &renderer = getSheepRenderer();
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+
+	if (dynamic_cast<IronGolem *>(&entity) != nullptr)
+	{
+		static IronGolemRenderer renderer(instance);
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+
+	if (dynamic_cast<Wither *>(&entity) != nullptr)
+	{
+		static WitherRenderer renderer(instance);
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+
+	if (dynamic_cast<Witch *>(&entity) != nullptr)
+	{
+		static WitchRenderer renderer(instance);
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+
+	if (dynamic_cast<Bat *>(&entity) != nullptr)
+	{
+		static BatRenderer renderer(instance);
+		renderer.render(entity, x, y, z, rot, a);
+		renderer.postRender(entity, x, y, z, rot, a);
+		return;
+	}
+
+	if (dynamic_cast<Ocelot *>(&entity) != nullptr)
+	{
+		static OcelotRenderer renderer(instance);
 		renderer.render(entity, x, y, z, rot, a);
 		renderer.postRender(entity, x, y, z, rot, a);
 		return;

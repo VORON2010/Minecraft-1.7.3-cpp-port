@@ -1108,7 +1108,7 @@ int runBlockSmoke()
 		ok &= expect(shakeSounds == 1, "wolf shake event should play its sound once");
 		ok &= expect(splashParticles == 3,
 			"wolf shake should emit the beta splash counts through its first ten ticks");
-		ok &= expect(std::abs(statusWolf.getShakeAngle(1.0f, 0.0f)) > 0.001f,
+		ok &= expect(std::abs(statusWolf.getBodyRollAngle(1.0f, 0.0f)) > 0.001f,
 			"wolf shake event should advance the model shake angle");
 		WolfModel statusWolfModel;
 		statusWolfModel.prepare(statusWolf, 0.0f, 0.0f, 1.0f);
@@ -1119,7 +1119,7 @@ int runBlockSmoke()
 			"wolf model should apply the beta shake offsets to head, mane, body, and tail");
 		for (int_t tick = 0; tick < 32; ++tick)
 			statusWolf.tick();
-		ok &= expect(statusWolf.getShakeAngle(1.0f, 0.0f) == 0.0f,
+		ok &= expect(statusWolf.getBodyRollAngle(1.0f, 0.0f) == 0.0f,
 			"wolf shake state should reset after two seconds");
 
 		std::cerr << "block-smoke: validation mobs" << std::endl;
@@ -1139,9 +1139,9 @@ int runBlockSmoke()
 		zombie.setPos(271.5, baseY + 2.0, 20.5);
 		auto acquiredTarget = zombie.findAttackTarget();
 		ok &= expect(acquiredTarget.get() == zombieTarget.get(), "zombie should acquire a nearby visible player target");
-		zombie.checkHurtTarget(*zombieTarget, 1.5f);
-		ok &= expect(zombie.attackTime == 20, "zombie melee should set a 20 tick cooldown");
-		ok &= expect(zombieTarget->health == 15, "zombie melee should deal five damage at normal difficulty");
+		// 1.5.2: удар зомби на полном здоровье = 3 (3 + доля потерянного здоровья * 4)
+		ok &= expect(zombie.doHurtTarget(*zombieTarget), "zombie melee should hurt the player");
+		ok &= expect(zombieTarget->health == 17, "zombie melee should deal three damage at full health like 1.5.2");
 		level.difficulty = 0;
 		zombie.tick();
 		ok &= expect(zombie.removed, "zombie should despawn immediately on peaceful difficulty");
@@ -1268,7 +1268,7 @@ int runBlockSmoke()
 		InspectableSkeleton skeleton(level);
 		skeleton.setPos(233.5, baseY + 2.0, 20.5);
 		size_t entitiesBeforeSkeletonShot = level.getAllEntities().size();
-		skeleton.checkHurtTarget(*skeletonTarget, skeleton.distanceTo(*skeletonTarget));
+		skeleton.performRangedAttack(*skeletonTarget, 1.0f);
 		ok &= expect(level.getAllEntities().size() == entitiesBeforeSkeletonShot + 1, "skeleton should fire an arrow at range");
 		ok &= expect(skeleton.getDeathLoot() == Items::arrow->getShiftedIndex(), "skeleton should drop arrows as its base loot");
 		ok &= expect(chicken.getDeathLoot() == Items::feather->getShiftedIndex(), "chicken should drop feathers");
@@ -1284,8 +1284,12 @@ int runBlockSmoke()
 		creeper.setPos(282.5, baseY + 2.0, 20.5);
 		Player creeperTarget(level);
 		creeperTarget.setPos(283.5, baseY + 2.0, 20.5);
-		for (int_t i = 0; i < 30 && !creeper.removed; ++i)
-			creeper.checkHurtTarget(creeperTarget, 2.5f);
+		// 1.5.2: фитиль ведёт SwellGoal через setSwellDir, взрыв на 30-м тике набухания
+		for (int_t i = 0; i < 31 && !creeper.removed; ++i)
+		{
+			creeper.setSwellDir(1);
+			creeper.tick();
+		}
 		ok &= expect(creeper.removed, "creeper should explode and remove itself after a full fuse near a target");
 		ok &= expect(creeper.getDeathLoot() == Items::gunpowder->getShiftedIndex(), "creeper should drop gunpowder");
 

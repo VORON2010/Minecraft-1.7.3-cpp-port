@@ -1705,7 +1705,9 @@ void Minecraft::start(const jstring *name, const jstring *sessionId)
 
 void Minecraft::startAndConnectTo(const jstring *name, const jstring *sessionId, const jstring *ip)
 {
-	std::unique_ptr<Minecraft> minecraft = std::make_unique<Minecraft>(854, 480, false);
+	int startW = 854, startH = 480;
+	if (const char *sz = std::getenv("B173_SIZE")) std::sscanf(sz, "%dx%d", &startW, &startH);   // тест: размер окна для снимков
+	std::unique_ptr<Minecraft> minecraft = std::make_unique<Minecraft>(startW, startH, false);
 
 	minecraft->serverDomain = u"www.minecraft.net";
 	if (name != nullptr && sessionId != nullptr)
@@ -1757,6 +1759,66 @@ void Minecraft::buildTestScene()
 	int_t px = Mth::floor(player->x);
 	int_t pz = Mth::floor(player->z);
 	int_t y0 = Mth::floor(player->y - player->heightOffset) - 1;
+	const char *sceneKind = std::getenv("B173_SCENE");
+	if (sceneKind != nullptr && std::string(sceneKind).rfind("room", 0) == 0)
+	{
+		// комната для проверки отражённого света: окно на восток, проём на запад,
+		// белая дальняя стена, красный пол у окна, факел в глубине
+		for (int_t x = px - 5; x <= px + 5; x++)
+			for (int_t z = pz - 2; z <= pz + 10; z++)
+				for (int_t y = y0 - 1; y <= y0 + 7; y++)
+				{
+					bool wall = x == px - 5 || x == px + 5 || z == pz - 2 || z == pz + 10;
+					int_t id = 0;
+					if (y <= y0)
+						id = 5;
+					else if (y == y0 + 5)
+						id = 1;
+					else if (y < y0 + 5 && wall)
+						id = z == pz + 10 ? 35 : 4;
+					level->setTileAndData(x, y, z, id, 0);
+				}
+		for (int_t z = pz + 4; z <= pz + 7; z++)
+			for (int_t y = y0 + 2; y <= y0 + 3; y++)
+				level->setTile(px + 5, y, z, 0);
+		for (int_t z = pz + 6; z <= pz + 7; z++)
+			for (int_t y = y0 + 1; y <= y0 + 2; y++)
+				level->setTile(px - 5, y, z, 0);
+		for (int_t x = px + 1; x <= px + 4; x++)
+			for (int_t z = pz + 4; z <= pz + 7; z++)
+				level->setTileAndData(x, y0, z, 35, 14);
+		if (std::string(sceneKind) == "room")
+			level->setTileAndData(px - 3, y0 + 2, pz + 9, 50, 4);
+		level->setTileAndData(px - 1, y0 + 1, pz + 8, 42, 0);
+		player->moveTo(px + 0.5, y0 + 1 + player->heightOffset, pz + 0.5, 0.0f, 12.0f);
+		player->yRotO = player->yRot;
+		player->xRotO = player->xRot;
+		return;
+	}
+	if (sceneKind != nullptr && std::string(sceneKind) == "pool")
+	{
+		// глубокий бассейн для лучей под водой: 25x25, 10 блоков воды, песок на дне,
+		// над водой мосток из досок и столб, чтобы были тени в толще
+		for (int_t x = px - 12; x <= px + 12; x++)
+			for (int_t z = pz - 12; z <= pz + 12; z++)
+			{
+				level->setTile(x, y0 - 11, z, 12);
+				for (int_t y = y0 - 10; y <= y0; y++)
+					level->setTile(x, y, z, 9);
+				for (int_t y = y0 + 1; y <= y0 + 24; y++)
+					level->setTile(x, y, z, 0);
+			}
+		for (int_t x = px - 12; x <= px + 12; x++)
+			for (int_t z = pz + 2; z <= pz + 3; z++)
+				level->setTile(x, y0 + 3, z, 5);
+		for (int_t y = y0 - 10; y <= y0 + 6; y++)
+			level->setTile(px + 5, y, pz - 4, 17);
+		player->abilities.flying = true;
+		player->moveTo(px + 0.5, y0 - 5, pz + 0.5, 0.0f, 0.0f);
+		player->yRotO = player->yRot;
+		player->xRotO = player->xRot;
+		return;
+	}
 	for (int_t x = px - 7; x <= px + 7; x++)
 		for (int_t z = pz + 2; z <= pz + 13; z++)
 		{

@@ -15,6 +15,12 @@
 #include "world/entity/animal/Cow.h"
 #include "world/entity/animal/Squid.h"
 #include "world/entity/animal/Wolf.h"
+#include "world/entity/animal/Ocelot.h"
+#include "world/entity/animal/IronGolem.h"
+#include "world/entity/ambient/Bat.h"
+#include "world/entity/monster/Witch.h"
+#include "world/entity/boss/Wither.h"
+#include "world/entity/projectile/WitherSkull.h"
 #include "world/entity/monster/Monster.h"
 #include "world/entity/monster/Zombie.h"
 #include "world/entity/animal/Pig.h"
@@ -104,7 +110,7 @@ const std::vector<SpawnEggData> &getSpawnEggs()
 		{55, 5349438, 8306542}, {56, 16382457, 12369084}, {57, 15373203, 5009705}, {58, 1447446, 0},
 		{59, 803406, 11013646}, {60, 7237230, 3158064}, {61, 16167425, 16775294}, {62, 3407872, 16579584},
 		{90, 15771042, 14377823}, {91, 15198183, 16758197}, {92, 4470310, 10592673}, {93, 10592673, 16711680},
-		{94, 2243405, 7375001}, {95, 14144467, 13545366}, {96, 10489616, 12040119}, {120, 5651507, 12422002},
+		{94, 2243405, 7375001}, {95, 14144467, 13545366}, {96, 10489616, 12040119}, {65, 4996656, 986895}, {66, 3407872, 5349438}, {98, 15720061, 5653556}, {120, 5651507, 12422002},
 	};
 	return eggs;
 }

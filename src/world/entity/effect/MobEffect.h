@@ -32,6 +32,8 @@ public:
 	static MobEffect hunger;
 	static MobEffect weakness;
 	static MobEffect poison;
+	// 1.4 wither: one point every 40 >> amplifier ticks, through armour, and it can kill
+	static MobEffect wither;
 
 	const int_t id;
 

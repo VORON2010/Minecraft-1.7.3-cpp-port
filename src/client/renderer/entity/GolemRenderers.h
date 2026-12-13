@@ -2,8 +2,43 @@
 
 #include "client/model/Cube.h"
 #include "client/model/Model.h"
+#include "client/model/ModelPart.h"
 #include "client/renderer/entity/MobRenderer.h"
 #include "client/renderer/TileRenderer.h"
+
+class IronGolem;
+
+// 1.5.2 IronGolemModel (128x128 texture)
+class IronGolemModel : public Model
+{
+public:
+	ModelPart head;
+	ModelPart body;
+	ModelPart rightArm;
+	ModelPart leftArm;
+	ModelPart rightLeg;
+	ModelPart leftLeg;
+
+	IronGolemModel();
+	void prepare(IronGolem &golem, float time, float speed, float a);
+	void render(float time, float r, float bob, float yRot, float xRot, float scale) override;
+	void setupAnim(float time, float r, float bob, float yRot, float xRot, float scale) override;
+};
+
+// 1.5.2 IronGolemRenderer: sways while walking, holds a rose out to villagers
+class IronGolemRenderer : public MobRenderer
+{
+	std::shared_ptr<IronGolemModel> golemModel;
+	TileRenderer blockRenderer = TileRenderer(false, false);
+
+public:
+	explicit IronGolemRenderer(EntityRenderDispatcher &dispatcher);
+
+protected:
+	void setupRotations(Mob &mob, float bob, float bodyRot, float a) override;
+	void prepareModel(Mob &mob, float time, float speed, float a) override;
+	void additionalRendering(Mob &mob, float a) override;
+};
 
 // 1.0 SnowGolemModel (64x64 texture)
 class SnowManModel : public Model

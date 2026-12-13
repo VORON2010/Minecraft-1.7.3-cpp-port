@@ -6,6 +6,7 @@
 #include "world/item/ItemArmor.h"
 #include "world/item/ItemInstance.h"
 #include "world/item/ItemSword.h"
+#include "world/item/ItemBow.h"
 #include "world/item/ItemTool.h"
 #include "world/stats/StatCollector.h"
 
@@ -28,6 +29,10 @@ Enchantment Enchantment::digging(32, 10, EnchantmentCategory::DIGGER, Kind::DIGG
 Enchantment Enchantment::untouching(33, 1, EnchantmentCategory::DIGGER, Kind::UNTOUCHING);
 Enchantment Enchantment::durability(34, 5, EnchantmentCategory::DIGGER, Kind::DURABILITY);
 Enchantment Enchantment::lootBonusDigger(35, 2, EnchantmentCategory::DIGGER, Kind::LOOT);
+Enchantment Enchantment::arrowDamage(48, 10, EnchantmentCategory::BOW, Kind::ARROW_DAMAGE);
+Enchantment Enchantment::arrowKnockback(49, 2, EnchantmentCategory::BOW, Kind::ARROW_KNOCKBACK);
+Enchantment Enchantment::arrowFire(50, 2, EnchantmentCategory::BOW, Kind::ARROW_FIRE);
+Enchantment Enchantment::arrowInfinite(51, 1, EnchantmentCategory::BOW, Kind::ARROW_INFINITE);
 
 namespace
 {
@@ -66,6 +71,8 @@ bool canEnchant(EnchantmentCategory category, const Item &item)
 		return category == EnchantmentCategory::WEAPON;
 	if (dynamic_cast<const ItemTool *>(&item) != nullptr)
 		return category == EnchantmentCategory::DIGGER;
+	if (dynamic_cast<const ItemBow *>(&item) != nullptr)
+		return category == EnchantmentCategory::BOW;
 	return false;
 }
 
@@ -89,6 +96,10 @@ int_t Enchantment::getMaxLevel() const
 	case Kind::DIGGING: return 5;
 	case Kind::UNTOUCHING: return 1;
 	case Kind::DURABILITY: return 3;
+	case Kind::ARROW_DAMAGE: return 5;
+	case Kind::ARROW_KNOCKBACK: return 2;
+	case Kind::ARROW_FIRE: return 1;
+	case Kind::ARROW_INFINITE: return 1;
 	}
 	return 1;
 }
@@ -107,6 +118,10 @@ int_t Enchantment::getMinCost(int_t level) const
 	case Kind::DIGGING: return 1 + 15 * (level - 1);
 	case Kind::UNTOUCHING: return 25;
 	case Kind::DURABILITY: return 5 + (level - 1) * 10;
+	case Kind::ARROW_DAMAGE: return 1 + (level - 1) * 10;
+	case Kind::ARROW_KNOCKBACK: return 12 + (level - 1) * 20;
+	case Kind::ARROW_FIRE: return 20;
+	case Kind::ARROW_INFINITE: return 20;
 	}
 	return baseMinCost(level);
 }
@@ -119,6 +134,10 @@ int_t Enchantment::getMaxCost(int_t level) const
 	case Kind::DAMAGE: return getMinCost(level) + 20;
 	case Kind::OXYGEN: return getMinCost(level) + 30;
 	case Kind::WATER_WORKER: return getMinCost(level) + 40;
+	case Kind::ARROW_DAMAGE: return getMinCost(level) + 15;
+	case Kind::ARROW_KNOCKBACK: return getMinCost(level) + 25;
+	case Kind::ARROW_FIRE: return 50;
+	case Kind::ARROW_INFINITE: return 50;
 	default:
 		// 1.0 uses super.getMinXpRequirement here, the base 1 + level * 10
 		return baseMinCost(level) + 50;
@@ -181,6 +200,10 @@ jstring Enchantment::getDescriptionId() const
 	case Kind::DIGGING: return u"enchantment.digging";
 	case Kind::UNTOUCHING: return u"enchantment.untouching";
 	case Kind::DURABILITY: return u"enchantment.durability";
+	case Kind::ARROW_DAMAGE: return u"enchantment.arrowDamage";
+	case Kind::ARROW_KNOCKBACK: return u"enchantment.arrowKnockback";
+	case Kind::ARROW_FIRE: return u"enchantment.arrowFire";
+	case Kind::ARROW_INFINITE: return u"enchantment.arrowInfinite";
 	}
 	return u"enchantment.unknown";
 }
@@ -345,4 +368,31 @@ std::vector<EnchantmentHelper::Entry> EnchantmentHelper::selectEnchantment(Rando
 		}
 	}
 	return result;
+}
+
+ItemInstance &EnchantmentHelper::enchantItem(Random &random, ItemInstance &item, int_t cost)
+{
+	std::vector<Entry> picked = selectEnchantment(random, item, cost);
+	bool book = Items::book != nullptr && item.itemID == Items::book->getShiftedIndex();
+	if (book && Items::enchantedBook != nullptr)
+		item.itemID = Items::enchantedBook->getShiftedIndex();
+	for (const Entry &entry : picked)
+	{
+		if (book)
+			item.storedEnchantments.emplace_back(static_cast<short_t>(entry.enchantment->id), static_cast<short_t>(entry.level));
+		else
+			item.enchant(entry.enchantment->id, entry.level);
+	}
+	return item;
+}
+
+int_t EnchantmentHelper::getDamageBonus(const ItemInstance *held, Mob &target)
+{
+	static Random random;
+	int_t total = 0;
+	if (held != nullptr)
+		for (const auto &e : held->enchantments)
+			if (Enchantment::enchantments[e.first] != nullptr)
+				total += Enchantment::enchantments[e.first]->getDamageBonus(e.second, target);
+	return total > 0 ? 1 + random.nextInt(total) : 0;
 }

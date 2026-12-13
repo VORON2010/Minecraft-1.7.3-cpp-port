@@ -56,7 +56,8 @@ void EntityFireball::tick()
 	yOld = y;
 	zOld = z;
 	Entity::tick();
-	onFire = 10;
+	if (burns())
+		onFire = 10;
 	if (shakeTime > 0)
 		shakeTime--;
 	if (inGround)
@@ -129,7 +130,7 @@ void EntityFireball::tick()
 	while (yRot - yRotO >= 180.0f) yRotO += 360.0f;
 	xRot = xRotO + (xRot - xRotO) * 0.2f;
 	yRot = yRotO + (yRot - yRotO) * 0.2f;
-	float drag = 0.95f;
+	float drag = getInertia();
 	if (isInWater())
 	{
 		for (int_t i = 0; i < 4; ++i)

@@ -20,6 +20,8 @@ enum class MobCategory
 	Monster,
 	Creature,
 	WaterCreature,
+	// 1.5.2 ambient: bats
+	Ambient,
 };
 
 // Natural spawn entry: weight and group size like vanilla, plus a factory for the mob.
@@ -80,6 +82,7 @@ protected:
 	std::vector<BiomeSpawnEntry> enemies;
 	std::vector<BiomeSpawnEntry> friendlies;
 	std::vector<BiomeSpawnEntry> waterFriendlies;
+	std::vector<BiomeSpawnEntry> ambientFriendlies;
 	bool snowCovered = false;
 	bool rain = true;
 

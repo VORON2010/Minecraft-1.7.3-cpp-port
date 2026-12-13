@@ -1,4 +1,5 @@
 #include "world/entity/npc/Villager.h"
+#include "world/entity/ai/GolemGoals.h"
 
 #include <cmath>
 #include <map>
@@ -167,7 +168,7 @@ Villager::Villager(Level &level, int_t profession) : AgableMob(level), professio
 	goalSelector->addGoal(4, std::make_unique<OpenDoorGoal>(*this, true));
 	goalSelector->addGoal(5, std::make_unique<MoveTowardsRestrictionGoal>(*this, 0.3f));
 	goalSelector->addGoal(6, std::make_unique<MakeLoveGoal>(*this));
-	// 7: FollowGolemGoal comes with the iron golem
+	goalSelector->addGoal(7, std::make_unique<TakeFlowerGoal>(*this));
 	goalSelector->addGoal(8, std::make_unique<PlayGoal>(*this, 0.32f));
 	goalSelector->addGoal(9, std::make_unique<InteractGoal>(*this, [](Entity &) { return true; }, true, 3.0f, 1.0f));
 	goalSelector->addGoal(9, std::make_unique<InteractGoal>(*this, isVillager, false, 5.0f, 0.02f));

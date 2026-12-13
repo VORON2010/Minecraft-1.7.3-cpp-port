@@ -1,4 +1,6 @@
 #include "client/renderer/entity/EnderDragonRenderer.h"
+#include "client/gui/BossBar.h"
+#include "client/locale/Language.h"
 
 #include <cmath>
 
@@ -138,6 +140,8 @@ void EnderDragonRenderer::render(Entity &entity, double x, double y, double z, f
 {
 	EnderDragon &dragon = static_cast<EnderDragon &>(entity);
 	lastDragon = &dragon;
+	BossBar::update(static_cast<float>(dragon.getSynchedHealth()) / static_cast<float>(EnderDragon::MAX_HEALTH),
+		Language::getInstance().getElement(u"entity.EnderDragon.name"), false);
 	MobRenderer::render(entity, x, y, z, rot, a);
 	glDepthFunc(GL_LEQUAL);
 

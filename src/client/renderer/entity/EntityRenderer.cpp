@@ -251,9 +251,13 @@ void EntityRenderer::renderFlat(AABB &bb)
 }
 
 
+extern bool g_rtShadowPass, g_rtNoBlob;
+
 void EntityRenderer::postRender(Entity &entity, double x, double y, double z, float rot, float a)
 {
-	if (entityRenderDispatcher.options->fancyGraphics && !entity.isInvisible())
+	if (g_rtShadowPass)
+		return;
+	if (entityRenderDispatcher.options->fancyGraphics && !entity.isInvisible() && !g_rtNoBlob)
 	{
 		double dist = entityRenderDispatcher.distanceToSqr(entity.x, entity.y, entity.z);
 		float pow = static_cast<float>((1.0 - dist / 256.0) * shadowStrength);

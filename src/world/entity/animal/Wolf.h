@@ -1,56 +1,59 @@
 #pragma once
 
-#include "world/entity/animal/Animal.h"
+#include "world/entity/animal/TamableAnimal.h"
 
-class Wolf : public Animal
+// 1.5.2 WolfEntity: goal AI, tamed with bones, coloured collar, begs for food, breeds on meat
+class Wolf : public TamableAnimal
 {
 private:
-	bool looksWithInterest = false;
 	float interestedAngle = 0.0f;
-	float interestedAngleOld = 0.0f;
-	bool wolfShaking = false;
-	bool shakeActive = false;
-	float shakeTime = 0.0f;
-	float shakeTimeOld = 0.0f;
-
-	void showHeartsOrSmokeFX(bool hearts);
+	float interestedAngleO = 0.0f;
+	bool wet = false;
+	bool isShaking = false;
+	float shakeAnim = 0.0f;
+	float shakeAnimO = 0.0f;
 
 public:
-	void playStepSound(int_t x, int_t y, int_t z, int_t tile) override;
-	bool isFood(const ItemInstance &item) const override { (void)item; return false; }
-	Wolf(Level &level);
-	void tick() override;
-	jstring getEncodeId() const override { return u"Wolf"; }
-	jstring getTexture() override;
-	bool hurt(Entity *source, int_t damage) override;
-	bool interact(Player &player) override;
-	float getHeadHeight() override;
-	int_t getMaxSpawnClusterSize() override;
+	explicit Wolf(Level &level);
 
-	bool isWolfSitting() const;
-	void setWolfSitting(bool sitting);
-	bool isWolfAngry() const;
-	void setWolfAngry(bool angry);
-	bool isWolfTamed() const;
-	void setWolfTamed(bool tamed);
-	const jstring &getWolfOwner() const;
-	void setWolfOwner(const jstring &owner);
-	float getTailRotation() const;
-	float getInterestedAngle(float a) const;
-	bool getWolfShaking() const;
-	float getShadingWhileShaking(float a) const;
-	float getShakeAngle(float a, float offset) const;
+	jstring getEncodeId() const override { return u"Wolf"; }
+	bool useNewAi() override { return true; }
+	void setAttackTarget(const std::shared_ptr<Mob> &target) override;
+	int_t getMaxHealth() override { return isTame() ? 20 : 8; }
+	jstring getTexture() override;
+	void aiStep() override;
+	void tick() override;
+	float getHeadHeight() override;
+	int_t getMaxHeadXRot() override;
+	bool hurt(Entity *source, int_t damage) override;
+	bool doHurtTarget(Entity &target) override;
+	bool interact(Player &player) override;
 	void handleEntityEvent(byte_t event) override;
+	bool isFood(const ItemInstance &item) const override;
+	int_t getMaxSpawnClusterSize() override { return 8; }
+	std::shared_ptr<Animal> getBreedOffspring(Animal &partner) override;
+	bool canBreedWith(Animal &other) override;
+	void playStepSound(int_t x, int_t y, int_t z, int_t tile) override;
+
+	bool isAngry() const;
+	void setAngry(bool angry);
+	int_t getCollarColor() const;
+	void setCollarColor(int_t color);
+	void setIsInterested(bool interested);
+	bool isInterested() const;
+
+	// what the model and renderer read
+	bool wetForShading() const { return wet; }
+	float getWetShade(float a) const;
+	float getBodyRollAngle(float a, float offset) const;
+	float getHeadRollAngle(float a) const;
+	float getTailAngle();
 
 protected:
+	void serverAiMobStep() override;
 	void addAdditionalSaveData(CompoundTag &tag) override;
 	void readAdditionalSaveData(CompoundTag &tag) override;
 	bool canDespawn() override;
-	bool isMovementCeased() override;
-	int_t getMaxHeadXRot() override;
-	std::shared_ptr<Entity> findAttackTarget() override;
-	void checkHurtTarget(Entity &entity, float distance) override;
-	void updateAi() override;
 	jstring getAmbientSound() override;
 	jstring getHurtSound() override;
 	jstring getDeathSound() override;

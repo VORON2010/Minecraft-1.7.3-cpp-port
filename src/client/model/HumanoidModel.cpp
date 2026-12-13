@@ -1,5 +1,7 @@
 #include "client/model/HumanoidModel.h"
 
+#include "OpenGL.h"
+
 HumanoidModel::HumanoidModel() : HumanoidModel(0.0f)
 {
 
@@ -10,8 +12,14 @@ HumanoidModel::HumanoidModel(float g) : HumanoidModel(g, 0.0f)
 
 }
 
-HumanoidModel::HumanoidModel(float g, float yOffset)
+HumanoidModel::HumanoidModel(float g, float yOffset) : HumanoidModel(g, yOffset, 64, 32)
 {
+}
+
+HumanoidModel::HumanoidModel(float g, float yOffset, int_t texW, int_t texH)
+{
+	for (Cube *cube : {&cloak, &ear, &head, &hair, &body, &arm0, &arm1, &leg0, &leg1})
+		cube->setTexSize(texW, texH);
 	cloak.addBox(-5.0f, 0.0f, -1.0f, 10, 16, 1, g);
 
 	ear.addBox(-3.0f, -6.0f, -1.0f, 6, 6, 1, g);
@@ -43,6 +51,28 @@ HumanoidModel::HumanoidModel(float g, float yOffset)
 void HumanoidModel::render(float time, float r, float bob, float yRot, float xRot, float scale)
 {
 	setupAnim(time, r, bob, yRot, xRot, scale);
+
+	if (young)
+	{
+		// 1.5.2 BipedModel.render: a baby has a big head on a half-size body
+		float s = 2.0f;
+		glPushMatrix();
+		glScalef(1.5f / s, 1.5f / s, 1.5f / s);
+		glTranslatef(0.0f, 16.0f * scale, 0.0f);
+		head.render(scale);
+		glPopMatrix();
+		glPushMatrix();
+		glScalef(1.0f / s, 1.0f / s, 1.0f / s);
+		glTranslatef(0.0f, 24.0f * scale, 0.0f);
+		body.render(scale);
+		arm0.render(scale);
+		arm1.render(scale);
+		leg0.render(scale);
+		leg1.render(scale);
+		hair.render(scale);
+		glPopMatrix();
+		return;
+	}
 
 	head.render(scale);
 	body.render(scale);
@@ -154,6 +184,20 @@ void HumanoidModel::setupAnim(float time, float r, float bob, float yRot, float 
 	arm1.zRot -= Mth::cos(bob * 0.09f) * 0.05f + 0.05f;
 	arm0.xRot += Mth::sin(bob * 0.067f) * 0.05f;
 	arm1.xRot -= Mth::sin(bob * 0.067f) * 0.05f;
+
+	if (aimingBow)
+	{
+		arm0.zRot = 0.0f;
+		arm1.zRot = 0.0f;
+		arm0.yRot = -0.1f + head.yRot;
+		arm1.yRot = 0.1f + head.yRot + 0.4f;
+		arm0.xRot = -Mth::PI * 0.5f + head.xRot;
+		arm1.xRot = -Mth::PI * 0.5f + head.xRot;
+		arm0.zRot += Mth::cos(bob * 0.09f) * 0.05f + 0.05f;
+		arm1.zRot -= Mth::cos(bob * 0.09f) * 0.05f + 0.05f;
+		arm0.xRot += Mth::sin(bob * 0.067f) * 0.05f;
+		arm1.xRot -= Mth::sin(bob * 0.067f) * 0.05f;
+	}
 }
 
 void HumanoidModel::renderHair(float scale)

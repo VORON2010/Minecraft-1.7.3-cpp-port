@@ -1,4 +1,5 @@
 #include "client/particle/FireworksParticles.h"
+#include "client/particle/TerrainParticle.h"
 #include "client/model/BookModel.h"
 #include "client/renderer/rt/RayTracer.h"
 #include "world/level/tile/EnchantmentTableTile.h"
@@ -1551,6 +1552,15 @@ void LevelRenderer::addParticle(const jstring &name, double x, double y, double 
 		particle->setBaseTex(144);
 		mc.particleEngine.add(std::move(particle));
 	}
+	else if (name == u"witchMagic")
+	{
+		// 1.5.2: purple spell sparks
+		auto particle = std::make_unique<SpellParticle>(*level, x, y, z, xa, ya, za);
+		particle->setBaseTex(144);
+		float br = level->random.nextFloat() * 0.5f + 0.35f;
+		particle->setColor(br, 0.0f, br);
+		mc.particleEngine.add(std::move(particle));
+	}
 	else if (name == u"mobSpellAmbient")
 	{
 		auto particle = std::make_unique<SpellParticle>(*level, x, y, z, 0.0, 0.0, 0.0);
@@ -1566,6 +1576,23 @@ void LevelRenderer::addParticle(const jstring &name, double x, double y, double 
 			particle->setColor(static_cast<float>(xa), static_cast<float>(ya), static_cast<float>(za));
 		}
 		mc.particleEngine.add(std::move(particle));
+	}
+	else if (name.rfind(u"tilecrack_", 0) == 0)
+	{
+		// tilecrack_<tile>_<data>
+		int_t tileId = 0;
+		int_t data = 0;
+		size_t i = 10;
+		for (; i < name.size() && name[i] >= u'0' && name[i] <= u'9'; ++i)
+			tileId = tileId * 10 + (name[i] - u'0');
+		for (++i; i < name.size() && name[i] >= u'0' && name[i] <= u'9'; ++i)
+			data = data * 10 + (name[i] - u'0');
+		if (tileId > 0 && tileId < static_cast<int_t>(Tile::tiles.size()) && Tile::tiles[tileId] != nullptr)
+		{
+			auto particle = std::make_unique<TerrainParticle>(*level, x, y, z, xa, ya, za, Tile::tiles[tileId], 0, data);
+			particle->tintForData(data);
+			mc.particleEngine.add(std::move(particle));
+		}
 	}
 	else if (name.rfind(u"iconcrack_", 0) == 0)
 	{
@@ -1650,6 +1677,27 @@ void LevelRenderer::levelEvent(Player *player, int_t event, int_t x, int_t y, in
 		level->playRecord(record == nullptr ? jstring() : record->getRecordName(), x, y, z);
 		break;
 	}
+	case 1010:
+		level->playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"mob.zombie.wood", 2.0f, (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+		break;
+	case 1011:
+		level->playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"mob.zombie.metal", 2.0f, (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+		break;
+	case 1012:
+		level->playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"mob.zombie.woodbreak", 2.0f, (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+		break;
+	case 1014:
+		level->playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"mob.wither.shoot", 2.0f, (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+		break;
+	case 1015:
+		level->playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"mob.bat.takeoff", 0.05f, (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+		break;
+	case 1016:
+		level->playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"mob.zombie.infect", 2.0f, (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+		break;
+	case 1017:
+		level->playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"mob.zombie.unfect", 2.0f, (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+		break;
 	case 1020:
 		level->playSoundEffect(x + 0.5, y + 0.5, z + 0.5, u"random.anvil_break", 1.0f, level->random.nextFloat() * 0.1f + 0.9f);
 		break;

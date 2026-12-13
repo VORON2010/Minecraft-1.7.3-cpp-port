@@ -17,6 +17,8 @@ namespace rtgl
 	PFNGENVERTEXARRAYS GenVertexArrays = nullptr;
 	PFNBINDVERTEXARRAY BindVertexArray = nullptr;
 	PFNGENERATEMIPMAP GenerateMipmap = nullptr;
+	PFNDRAWBUFFERS DrawBuffers = nullptr;
+	PFNCLEARBUFFERFV ClearBufferfv = nullptr;
 
 	template <class T>
 	static bool get(T &out, const char *name)
@@ -44,6 +46,8 @@ namespace rtgl
 		ok &= get(GenVertexArrays, "glGenVertexArrays");
 		ok &= get(BindVertexArray, "glBindVertexArray");
 		ok &= get(GenerateMipmap, "glGenerateMipmap");
+		ok &= get(DrawBuffers, "glDrawBuffers");
+		ok &= get(ClearBufferfv, "glClearBufferfv");
 		return ok;
 	}
 }

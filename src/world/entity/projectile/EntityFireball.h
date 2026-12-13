@@ -34,6 +34,10 @@ public:
 	jstring getEncodeId() const override { return u""; }
 
 protected:
+	// 1.5.2 ExplosiveProjectileEntity.getDrag
+	virtual float getInertia() const { return 0.95f; }
+	// the wither skull is not on fire
+	virtual bool burns() const { return true; }
 	virtual void onHit(class HitResult &hit);
 	void addAdditionalSaveData(CompoundTag &tag) override;
 	void readAdditionalSaveData(CompoundTag &tag) override;

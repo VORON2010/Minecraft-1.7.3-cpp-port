@@ -1,5 +1,6 @@
 #include "world/item/ItemInstance.h"
 #include "world/entity/monster/Spider.h"
+#include "world/entity/monster/Skeleton.h"
 
 #include "world/entity/player/Player.h"
 #include "world/item/Items.h"
@@ -77,8 +78,23 @@ int_t Spider::getDeathLoot()
 void Spider::dropDeathLoot()
 {
 	Monster::dropDeathLoot();
-	if (lastHurtByPlayerTime > 0 && random.nextInt(3) == 0)
+	if (lastHurtByPlayerTime > 0 && (random.nextInt(3) == 0 || random.nextInt(1 + lootBonus) > 0))
 		spawnAtLocation(ItemInstance(Items::spiderEye->getShiftedIndex(), 1, 0), 0.0f);
+}
+
+// 1.5.2 setEntityVariety: one spider in a hundred carries a skeleton
+void Spider::setEntityVariety()
+{
+	if (level.random.nextInt(100) != 0)
+		return;
+	std::shared_ptr<Entity> self = level.getEntityRef(*this);
+	if (self == nullptr)
+		return;
+	auto skeleton = std::make_shared<Skeleton>(level);
+	skeleton->moveTo(x, y, z, yRot, 0.0f);
+	skeleton->setEntityVariety();
+	level.addEntity(skeleton);
+	skeleton->ride(self);
 }
 
 // 1.5.2 playStepSound

@@ -47,5 +47,7 @@ class GoalSelector
 public:
 	void addGoal(int_t priority, std::unique_ptr<Goal> goal);
 	void removeGoal(Goal *goal);
+	// removes the goal but hands it back, so it can be added again later
+	std::unique_ptr<Goal> releaseGoal(Goal *goal);
 	void tick();
 };

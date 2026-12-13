@@ -10,6 +10,7 @@
 #include "world/entity/animal/Pig.h"
 #include "world/entity/animal/Sheep.h"
 #include "world/entity/animal/Squid.h"
+#include "world/entity/ambient/Bat.h"
 #include "world/entity/animal/Wolf.h"
 #include "world/entity/monster/Creeper.h"
 #include "world/entity/monster/Enderman.h"
@@ -533,6 +534,7 @@ Biome::Biome(int_t id) : id(id)
 	enemies.push_back(spawn<Slime>(10, 4, 4));
 	enemies.push_back(spawn<Enderman>(1, 1, 4));
 	waterFriendlies.push_back(spawn<Squid>(10, 4, 4));
+	ambientFriendlies.push_back(spawn<Bat>(10, 8, 8));
 }
 
 Biome::~Biome() = default;
@@ -606,6 +608,8 @@ const std::vector<BiomeSpawnEntry> &Biome::getMobs(MobCategory category) const
 		return enemies;
 	if (category == MobCategory::Creature)
 		return friendlies;
+	if (category == MobCategory::Ambient)
+		return ambientFriendlies;
 	return waterFriendlies;
 }
 

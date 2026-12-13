@@ -1,4 +1,12 @@
 #include "world/entity/Mob.h"
+#include "world/level/tile/PumpkinTile.h"
+#include "world/level/tile/Tile.h"
+#include "world/item/Items.h"
+#include "world/item/ItemSword.h"
+#include "world/item/ItemArmor.h"
+#include "world/entity/item/EntityItem.h"
+#include "nbt/FloatTag.h"
+#include "world/entity/projectile/EntityArrow.h"
 #include "world/entity/player/Player.h"
 #include "world/item/enchantment/Enchantment.h"
 
@@ -46,9 +54,16 @@ bool Mob::canSeeCached(Entity &entity)
 	return seen;
 }
 
+// 1.5.2 getSafeFallDistance: a mob chasing someone risks a longer drop while it is healthy
 int_t Mob::getMaxFallDistance()
 {
-	return 3;
+	if (getAttackTarget() == nullptr)
+		return 3;
+	int_t risk = static_cast<int_t>(static_cast<float>(health) - static_cast<float>(getMaxHealth()) * 0.33f);
+	risk -= (3 - level.difficulty) * 4;
+	if (risk < 0)
+		risk = 0;
+	return risk + 3;
 }
 
 // 1.5.2 serverTickAi (newAi)
@@ -110,6 +125,11 @@ void Mob::baseTick()
 
 	Entity::baseTick();
 
+	// 1.5.2 baseTick: a dead victim is forgotten
+	if (std::shared_ptr<Mob> victim = lastHurtMob.lock())
+		if (!victim->isAlive())
+			lastHurtMob.reset();
+
 	// 1.5.2 baseTick: the attacker is forgotten after 100 ticks or when it dies
 	if (std::shared_ptr<Mob> attacker = lastHurtByMob.lock())
 	{
@@ -128,7 +148,7 @@ void Mob::baseTick()
 		if (!ambientSound.empty())
 		{
 			level.playSoundAtEntity(*this, ambientSound, getSoundVolume(),
-				(random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+				getVoicePitch());
 		}
 	}
 
@@ -223,7 +243,7 @@ void Mob::playAmbientSound()
 	if (!ambientSound.empty())
 	{
 		level.playSoundAtEntity(*this, ambientSound, getSoundVolume(),
-			(random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+			getVoicePitch());
 	}
 }
 
@@ -388,7 +408,11 @@ bool Mob::hurt(Entity *source, int_t dmg)
 	// 1.5.2 damage(): remember who hit us, panic and revenge goals read it
 	if (source != nullptr)
 	{
-		if (auto attacker = std::dynamic_pointer_cast<Mob>(level.getEntityRef(*source)))
+		// DamageSource.getAttacker: an arrow counts as its shooter
+		std::shared_ptr<Entity> cause = level.getEntityRef(*source);
+		if (auto *arrow = dynamic_cast<EntityArrow *>(source))
+			cause = arrow->owner.lock();
+		if (auto attacker = std::dynamic_pointer_cast<Mob>(cause))
 			setLastHurtByMob(attacker);
 	}
 	if (source != nullptr && source->isPlayer())
@@ -420,7 +444,7 @@ bool Mob::hurt(Entity *source, int_t dmg)
 		{
 			jstring deathSound = getDeathSound();
 			if (!deathSound.empty())
-				level.playSoundAtEntity(*this, deathSound, getSoundVolume(), (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+				level.playSoundAtEntity(*this, deathSound, getSoundVolume(), getVoicePitch());
 		}
 		die(source);
 	}
@@ -428,7 +452,7 @@ bool Mob::hurt(Entity *source, int_t dmg)
 	{
 		jstring hurtSound = getHurtSound();
 		if (!hurtSound.empty())
-			level.playSoundAtEntity(*this, hurtSound, getSoundVolume(), (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+			level.playSoundAtEntity(*this, hurtSound, getSoundVolume(), getVoicePitch());
 	}
 
 	return true;
@@ -442,12 +466,25 @@ void Mob::animateHurt()
 
 void Mob::actuallyHurt(int_t dmg)
 {
+	// 1.5.2 damageAfterArmorResistance for mobs wearing armour
+	if (!hurtBypassesArmor && !isPlayer())
+	{
+		int_t total = dmg * (25 - getArmorValue()) + armorDamageSpill;
+		dmg = total / 25;
+		armorDamageSpill = total % 25;
+	}
 	health -= dmg;
 }
 
 float Mob::getSoundVolume()
 {
 	return 1.0f;
+}
+
+// 1.5.2 getSoundPitch: babies squeak half an octave up
+float Mob::getVoicePitch()
+{
+	return isBaby() ? (random.nextFloat() - random.nextFloat()) * 0.2f + 1.5f : (random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f;
 }
 
 jstring Mob::getAmbientSound()
@@ -488,6 +525,16 @@ void Mob::die(Entity *source)
 {
 	if (deathScore >= 0 && source != nullptr)
 		source->awardKillScore(*this, deathScore);
+	// 1.5.2 onKill: the killer (or the shooter of the arrow) hears about it
+	Entity *killer = source;
+	std::shared_ptr<Entity> shooter;
+	if (auto *arrow = dynamic_cast<EntityArrow *>(source))
+	{
+		shooter = arrow->owner.lock();
+		killer = shooter.get();
+	}
+	if (auto *killerMob = dynamic_cast<Mob *>(killer))
+		killerMob->killed(*this);
 	dead = true;
 	if (!level.isOnline)
 	{
@@ -495,7 +542,17 @@ void Mob::die(Entity *source)
 		lootBonus = 0;
 		if (Player *player = dynamic_cast<Player *>(source))
 			lootBonus = EnchantmentHelper::getKillingLootBonus(player->inventory);
-		dropDeathLoot();
+		if (!isBaby())
+		{
+			dropDeathLoot();
+			dropEquipment(lastHurtByPlayerTime > 0, lootBonus);
+			if (lastHurtByPlayerTime > 0)
+			{
+				int_t roll = random.nextInt(200) - lootBonus;
+				if (roll < 5)
+					dropRareDeathLoot(roll <= 0 ? 1 : 0);
+			}
+		}
 		lootBonus = 0;
 	}
 }
@@ -655,6 +712,21 @@ void Mob::addAdditionalSaveData(CompoundTag &tag)
 	tag.putShort(u"HurtTime", static_cast<short_t>(hurtTime));
 	tag.putShort(u"DeathTime", static_cast<short_t>(deathTime));
 	tag.putShort(u"AttackTime", static_cast<short_t>(attackTime));
+	tag.putBoolean(u"CanPickUpLoot", pickUpLoot);
+	tag.putBoolean(u"PersistenceRequired", persistenceRequired);
+	auto equipmentList = std::make_shared<ListTag>();
+	for (const ItemInstance &stack : equipment)
+	{
+		auto stackTag = std::make_shared<CompoundTag>();
+		if (!stack.isEmpty())
+			stack.save(*stackTag);
+		equipmentList->add(stackTag);
+	}
+	tag.put(u"Equipment", equipmentList);
+	auto chances = std::make_shared<ListTag>();
+	for (float chance : equipmentDropChance)
+		chances->add(std::make_shared<FloatTag>(chance));
+	tag.put(u"DropChances", chances);
 	if (!activeEffects.empty())
 	{
 		auto list = std::make_shared<ListTag>();
@@ -679,6 +751,26 @@ void Mob::readAdditionalSaveData(CompoundTag &tag)
 	hurtTime = tag.getShort(u"HurtTime");
 	deathTime = tag.getShort(u"DeathTime");
 	attackTime = tag.getShort(u"AttackTime");
+	pickUpLoot = tag.getBoolean(u"CanPickUpLoot");
+	persistenceRequired = tag.getBoolean(u"PersistenceRequired");
+	if (tag.contains(u"Equipment"))
+	{
+		std::shared_ptr<ListTag> list = tag.getList(u"Equipment");
+		for (int_t i = 0; i < 5 && i < list->size(); ++i)
+		{
+			auto stackTag = std::dynamic_pointer_cast<CompoundTag>(list->get(i));
+			equipment[i] = ItemInstance();
+			if (stackTag != nullptr && stackTag->contains(u"id"))
+				equipment[i].load(*stackTag);
+		}
+	}
+	if (tag.contains(u"DropChances"))
+	{
+		std::shared_ptr<ListTag> list = tag.getList(u"DropChances");
+		for (int_t i = 0; i < 5 && i < list->size(); ++i)
+			if (auto chance = std::dynamic_pointer_cast<FloatTag>(list->get(i)))
+				equipmentDropChance[i] = chance->data;
+	}
 	if (tag.contains(u"ActiveEffects"))
 	{
 		std::shared_ptr<ListTag> list = tag.getList(u"ActiveEffects");
@@ -777,9 +869,16 @@ void Mob::aiStep()
 		for (const auto &entity : entities)
 		{
 			if (entity->isPushable())
-				entity->push(*this);
+				doPush(*entity);
 		}
 	}
+	if (!level.isOnline && pickUpLoot && !dead)
+		pickUpNearbyLoot();
+}
+
+void Mob::doPush(Entity &entity)
+{
+	entity.push(*this);
 }
 
 void Mob::jumpFromGround()
@@ -791,6 +890,11 @@ void Mob::jumpFromGround()
 
 void Mob::checkDespawn()
 {
+	if (persistenceRequired)
+	{
+		noActionTime = 0;
+		return;
+	}
 	std::shared_ptr<Player> nearestPlayer = level.getNearestPlayer(*this, -1.0);
 	if (canDespawn() && nearestPlayer != nullptr)
 	{
@@ -970,7 +1074,187 @@ int_t Mob::getMaxSpawnClusterSize()
 
 ItemInstance *Mob::getCarriedItem()
 {
-	return nullptr;
+	return getEquipment(0);
+}
+
+ItemInstance *Mob::getEquipment(int_t slot)
+{
+	return equipment[slot].isEmpty() ? nullptr : &equipment[slot];
+}
+
+void Mob::setEquipment(int_t slot, const ItemInstance &item)
+{
+	equipment[slot] = item;
+}
+
+int_t Mob::getArmorValue()
+{
+	int_t total = 0;
+	for (const ItemInstance &stack : equipment)
+		if (!stack.isEmpty())
+			if (auto *armor = dynamic_cast<ItemArmor *>(stack.getItem()))
+				total += armor->damageReduceAmount;
+	return total;
+}
+
+int_t Mob::getEquipmentSlotForItem(const ItemInstance &item)
+{
+	if (item.itemID == Tile::pumpkin.id || (Items::skull != nullptr && item.itemID == Items::skull->getShiftedIndex()))
+		return 4;
+	if (auto *armor = dynamic_cast<ItemArmor *>(item.getItem()))
+	{
+		switch (armor->armorType)
+		{
+		case 0: return 4;
+		case 1: return 3;
+		case 2: return 2;
+		case 3: return 1;
+		}
+	}
+	return 0;
+}
+
+Item *Mob::getArmorItemForSlot(int_t slot, int_t tier)
+{
+	// leather, gold, chain, iron, diamond
+	static ItemArmor **const pieces[4][5] = {
+		{&Items::bootsLeather, &Items::bootsGold, &Items::bootsChain, &Items::bootsIron, &Items::bootsDiamond},
+		{&Items::legsLeather, &Items::legsGold, &Items::legsChain, &Items::legsIron, &Items::legsDiamond},
+		{&Items::plateLeather, &Items::plateGold, &Items::plateChain, &Items::plateIron, &Items::plateDiamond},
+		{&Items::helmetLeather, &Items::helmetGold, &Items::helmetChain, &Items::helmetIron, &Items::helmetDiamond},
+	};
+	if (slot < 1 || slot > 4 || tier < 0 || tier > 4)
+		return nullptr;
+	return *pieces[slot - 1][tier];
+}
+
+void Mob::dropEquipment(bool hitByPlayer, int_t looting)
+{
+	for (int_t slot = 0; slot < 5; ++slot)
+	{
+		if (equipment[slot].isEmpty())
+			continue;
+		bool guaranteed = equipmentDropChance[slot] > 1.0f;
+		if ((hitByPlayer || guaranteed) && random.nextFloat() - looting * 0.01f < equipmentDropChance[slot])
+		{
+			ItemInstance drop = equipment[slot];
+			if (!guaranteed && drop.getMaxDamage() > 0)
+			{
+				int_t limit = std::max<int_t>(drop.getMaxDamage() - 25, 1);
+				int_t damage = drop.getMaxDamage() - random.nextInt(random.nextInt(limit) + 1);
+				if (damage > limit)
+					damage = limit;
+				if (damage < 1)
+					damage = 1;
+				drop.itemDamage = damage;
+			}
+			spawnAtLocation(drop, 0.0f);
+		}
+	}
+}
+
+void Mob::populateDefaultEquipmentSlots()
+{
+	static const float ARMOR_CHANCE[] = {0.0f, 0.0f, 0.05f, 0.07f};
+	int_t difficulty = std::max<int_t>(0, std::min<int_t>(3, level.difficulty));
+	if (random.nextFloat() >= ARMOR_CHANCE[difficulty])
+		return;
+	int_t tier = random.nextInt(2);
+	float stopChance = difficulty == 3 ? 0.1f : 0.25f;
+	if (random.nextFloat() < 0.095f)
+		++tier;
+	if (random.nextFloat() < 0.095f)
+		++tier;
+	if (random.nextFloat() < 0.095f)
+		++tier;
+	for (int_t slot = 3; slot >= 0; --slot)
+	{
+		if (slot < 3 && random.nextFloat() < stopChance)
+			break;
+		if (getArmor(slot) == nullptr)
+			if (Item *item = getArmorItemForSlot(slot + 1, tier))
+				setEquipment(slot + 1, ItemInstance(item->getShiftedIndex(), 1, 0));
+	}
+}
+
+void Mob::populateDefaultEquipmentEnchantments()
+{
+	static const float WEAPON_ENCHANTMENT_CHANCE[] = {0.0f, 0.0f, 0.1f, 0.2f};
+	static const float ARMOR_ENCHANTMENT_CHANCE[] = {0.0f, 0.0f, 0.25f, 0.5f};
+	int_t difficulty = std::max<int_t>(0, std::min<int_t>(3, level.difficulty));
+	if (getEquipment(0) != nullptr && random.nextFloat() < WEAPON_ENCHANTMENT_CHANCE[difficulty])
+		EnchantmentHelper::enchantItem(random, equipment[0], 5 + difficulty * random.nextInt(6));
+	for (int_t slot = 0; slot < 4; ++slot)
+		if (getArmor(slot) != nullptr && random.nextFloat() < ARMOR_ENCHANTMENT_CHANCE[difficulty])
+			EnchantmentHelper::enchantItem(random, equipment[slot + 1], 5 + difficulty * random.nextInt(6));
+}
+
+namespace
+{
+	bool hasExtraData(const ItemInstance &stack)
+	{
+		return stack.isEnchanted() || !stack.customName.empty() || stack.displayColor >= 0 || !stack.lore.empty();
+	}
+}
+
+void Mob::pickUpNearbyLoot()
+{
+	AABB *area = bb.grow(1.0, 0.0, 1.0);
+	for (const auto &entity : level.getEntities(this, *area))
+	{
+		auto *itemEntity = dynamic_cast<EntityItem *>(entity.get());
+		if (itemEntity == nullptr || itemEntity->removed || itemEntity->item.isEmpty())
+			continue;
+		const ItemInstance &found = itemEntity->item;
+		int_t slot = getEquipmentSlotForItem(found);
+		if (slot <= -1)
+			continue;
+		bool take = true;
+		ItemInstance *current = getEquipment(slot);
+		if (current != nullptr)
+		{
+			if (slot == 0)
+			{
+				auto *newSword = dynamic_cast<ItemSword *>(found.getItem());
+				auto *oldSword = dynamic_cast<ItemSword *>(current->getItem());
+				if (newSword != nullptr && oldSword == nullptr)
+					take = true;
+				else if (newSword != nullptr && oldSword != nullptr)
+				{
+					if (newSword->getDamage() == oldSword->getDamage())
+						take = found.itemDamage > current->itemDamage || (hasExtraData(found) && !hasExtraData(*current));
+					else
+						take = newSword->getDamage() > oldSword->getDamage();
+				}
+				else
+					take = false;
+			}
+			else
+			{
+				auto *newArmor = dynamic_cast<ItemArmor *>(found.getItem());
+				auto *oldArmor = dynamic_cast<ItemArmor *>(current->getItem());
+				if (newArmor != nullptr && oldArmor == nullptr)
+					take = true;
+				else if (newArmor != nullptr && oldArmor != nullptr)
+				{
+					if (newArmor->damageReduceAmount == oldArmor->damageReduceAmount)
+						take = found.itemDamage > current->itemDamage || (hasExtraData(found) && !hasExtraData(*current));
+					else
+						take = newArmor->damageReduceAmount > oldArmor->damageReduceAmount;
+				}
+				else
+					take = false;
+			}
+		}
+		if (!take)
+			continue;
+		if (current != nullptr && random.nextFloat() - 0.1f < equipmentDropChance[slot])
+			spawnAtLocation(*current, 0.0f);
+		setEquipment(slot, found);
+		equipmentDropChance[slot] = 2.0f;
+		persistenceRequired = true;
+		itemEntity->remove();
+	}
 }
 
 bool Mob::hasCurrentTarget() const
@@ -994,7 +1278,7 @@ void Mob::handleEntityEvent(byte_t event)
 		jstring hurtSound = getHurtSound();
 		if (!hurtSound.empty())
 			level.playSoundAtEntity(*this, hurtSound, getSoundVolume(),
-				(random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+				getVoicePitch());
 		hurt(nullptr, 0);
 	}
 	else if (event == 3)
@@ -1002,7 +1286,7 @@ void Mob::handleEntityEvent(byte_t event)
 		jstring deathSound = getDeathSound();
 		if (!deathSound.empty())
 			level.playSoundAtEntity(*this, deathSound, getSoundVolume(),
-				(random.nextFloat() - random.nextFloat()) * 0.2f + 1.0f);
+				getVoicePitch());
 		health = 0;
 		die(nullptr);
 	}
@@ -1138,10 +1422,21 @@ bool Mob::canBeAffected(const MobEffectInstance &effect)
 	return true;
 }
 
+bool Mob::hurtByWither(int_t dmg)
+{
+	// DamageSource.WITHER bypasses armour but is not magic
+	hurtBypassesArmor = true;
+	bool result = hurt(nullptr, dmg);
+	hurtBypassesArmor = false;
+	return result;
+}
+
 bool Mob::hurtByMagic(Entity *source, int_t dmg)
 {
 	hurtBypassesArmor = true;
+	hurtIsMagic = true;
 	bool result = hurt(source, dmg);
+	hurtIsMagic = false;
 	hurtBypassesArmor = false;
 	return result;
 }
@@ -1177,6 +1472,11 @@ float Mob::getSpeedModifier()
 	return modifier;
 }
 
+std::shared_ptr<Mob> Mob::getAttackTarget() const
+{
+	return attackTargetMob.lock();
+}
+
 std::shared_ptr<Mob> Mob::getLastHurtByMob() const
 {
 	return lastHurtByMob.lock();
@@ -1186,4 +1486,41 @@ void Mob::setLastHurtByMob(const std::shared_ptr<Mob> &mob)
 {
 	lastHurtByMob = mob;
 	lastHurtByMobTime = mob != nullptr ? 100 : 0;
+}
+
+// 1.5.2 MobEntity.getArmSwingDuration
+int_t Mob::getArmSwingDuration()
+{
+	if (const MobEffectInstance *haste = getEffect(MobEffect::digSpeed))
+		return 6 - (1 + haste->getAmplifier());
+	if (const MobEffectInstance *fatigue = getEffect(MobEffect::digSlowdown))
+		return 6 + (1 + fatigue->getAmplifier()) * 2;
+	return 6;
+}
+
+void Mob::swingArm()
+{
+	if (!armSwinging || armSwingTicks >= getArmSwingDuration() / 2 || armSwingTicks < 0)
+	{
+		armSwingTicks = -1;
+		armSwinging = true;
+	}
+}
+
+void Mob::updateArmSwing()
+{
+	int_t duration = getArmSwingDuration();
+	if (armSwinging)
+	{
+		if (++armSwingTicks >= duration)
+		{
+			armSwingTicks = 0;
+			armSwinging = false;
+		}
+	}
+	else
+	{
+		armSwingTicks = 0;
+	}
+	attackAnim = static_cast<float>(armSwingTicks) / static_cast<float>(duration);
 }

@@ -30,6 +30,10 @@ public:
 	EntityArrow(Level &level, Mob &owner);
 	// b1.8 bow: power 0..2 from how long the string was drawn
 	EntityArrow(Level &level, Mob &owner, float power);
+	// 1.5.2 ArrowEntity(world, shooter, target, speed, divergence): a mob shooting at a mob
+	EntityArrow(Level &level, Mob &owner, Mob &target, float speed, float divergence);
+	double damage = 2.0;
+	int_t punchLevel = 0;
 
 	jstring getEncodeId() const override { return u"Arrow"; }
 	void setArrowHeading(double xd, double yd, double zd, float speed, float spread);

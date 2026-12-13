@@ -88,6 +88,9 @@ void MobSpawnerTileEntity::tick()
 		if (mob->canSpawn())
 		{
 			level->addEntity(entity);
+			// 1.5.2 MobSpawnerLogic: without SpawnData the mob gets its usual equipment and variety
+			// (after adding, so a spider can take its rider)
+			mob->setEntityVariety();
 
 			for (int_t i = 0; i < 20; i++)
 			{

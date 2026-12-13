@@ -151,6 +151,28 @@ public:
 	void tick() override;
 };
 
+// 1.5.2 BreakDoorGoal: a zombie beats on a wooden door, on hard it breaks through
+class BreakDoorGoal : public Goal
+{
+	Mob &mob;
+	int_t doorX = 0, doorY = 0, doorZ = 0;
+	bool passed = false;
+	float doorOpenDirX = 0.0f, doorOpenDirZ = 0.0f;
+	int_t breakTime = 0;
+	int_t lastBreakProgress = -1;
+
+	bool findDoor();
+	bool isDoorOpen() const;
+
+public:
+	explicit BreakDoorGoal(Mob &mob);
+	bool canUse() override;
+	bool canContinueToUse() override;
+	void start() override;
+	void stop() override;
+	void tick() override;
+};
+
 // 1.5.2 WanderThroughVillageGoal (Mojang MoveTowardsRestrictionGoal)
 class MoveTowardsRestrictionGoal : public Goal
 {

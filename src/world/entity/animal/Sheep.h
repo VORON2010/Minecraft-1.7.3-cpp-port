@@ -10,6 +10,8 @@ class Sheep : public Animal
 	EatTileGoal *eatTileGoal = nullptr;
 
 public:
+	// 1.5.2 setEntityVariety: a natural sheep gets a random fleece colour
+	void setEntityVariety() override;
 	// 1.5.2 SheepEntity.DYE_COLORS, by wool data
 	static const float COLORS[16][3];
 

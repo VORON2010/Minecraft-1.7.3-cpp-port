@@ -1,4 +1,6 @@
 #include "world/entity/monster/Monster.h"
+#include "world/item/ItemInstance.h"
+#include "world/item/enchantment/Enchantment.h"
 
 #include "world/level/Level.h"
 #include "world/level/LightLayer.h"
@@ -20,6 +22,7 @@ void Monster::tick()
 
 void Monster::aiStep()
 {
+	updateArmSwing();
 	if (getBrightness(1.0f) > 0.5f)
 		noActionTime += 2;
 	PathfinderMob::aiStep();
@@ -52,8 +55,38 @@ void Monster::checkHurtTarget(Entity &entity, float distance)
 	if (attackTime <= 0 && distance < 2.0f && entity.bb.y1 > bb.y0 && entity.bb.y0 < bb.y1)
 	{
 		attackTime = 20;
-		entity.hurt(this, attackDamage);
+		doHurtTarget(entity);
 	}
+}
+
+bool Monster::doHurtTarget(Entity &target)
+{
+	int_t damage = getAttackDamage(target);
+	if (const MobEffectInstance *strength = getEffect(MobEffect::damageBoost))
+		damage += 3 << strength->getAmplifier();
+	if (const MobEffectInstance *weakness = getEffect(MobEffect::weakness))
+		damage -= 2 << weakness->getAmplifier();
+	int_t knockback = 0;
+	ItemInstance *held = getCarriedItem();
+	if (auto *mob = dynamic_cast<Mob *>(&target))
+	{
+		damage += EnchantmentHelper::getDamageBonus(held, *mob);
+		knockback += EnchantmentHelper::getEnchantmentLevel(Enchantment::knockback.id, held);
+	}
+	bool hurt = target.hurt(this, damage);
+	if (hurt)
+	{
+		if (knockback > 0)
+		{
+			target.push(-Mth::sin(yRot * Mth::PI / 180.0f) * knockback * 0.5f, 0.1, Mth::cos(yRot * Mth::PI / 180.0f) * knockback * 0.5f);
+			xd *= 0.6;
+			zd *= 0.6;
+		}
+		int_t fireAspect = EnchantmentHelper::getEnchantmentLevel(Enchantment::fireAspect.id, held);
+		if (fireAspect > 0)
+			target.setOnFire(fireAspect * 4);
+	}
+	return hurt;
 }
 
 float Monster::getWalkTargetValue(int_t x, int_t y, int_t z)

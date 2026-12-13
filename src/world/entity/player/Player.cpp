@@ -528,6 +528,8 @@ void Player::attack(const std::shared_ptr<Entity> &entity)
 	bool damaged = entity->hurt(this, attackDamage);
 	if (damaged)
 	{
+		// 1.5.2 setLastAttackedMob: a tamed wolf goes after what its owner hits
+		setLastHurtMob(std::dynamic_pointer_cast<Mob>(level.getEntityRef(*entity)));
 		if (knockback > 0)
 		{
 			entity->push(-Mth::sin(yRot * Mth::PI / 180.0f) * knockback * 0.5f, 0.1, Mth::cos(yRot * Mth::PI / 180.0f) * knockback * 0.5f);

@@ -367,6 +367,13 @@ void GameRenderer::setupCamera(float a, int_t eye)
 
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
+	// трассировка сглаживает по времени: каждый кадр камера сдвинута на долю пикселя
+	if (RayTracer::instance().active(mc))
+	{
+		float jx = 0.0f, jy = 0.0f;
+		RayTracer::instance().projectionJitter(mc.width, mc.height, jx, jy);
+		glTranslatef(jx, jy, 0.0f);
+	}
 
 	float eyeDist = 0.07f;
 	if (mc.options.anaglyph3d)
@@ -698,7 +705,10 @@ void GameRenderer::renderLevel(float a, long_t deadline)
 			glEnable(GL_ALPHA_TEST);
 		}
 
-		renderRainSnow(a);
+		// с трассировкой дождь рисуется после неё, поверх готового кадра: иначе его струи
+		// считаются поверхностями и закрывают воду и землю
+		if (!traced)
+			renderRainSnow(a);
 		glDisable(GL_FOG);
 		if (hovered != nullptr)
 		{
@@ -706,7 +716,13 @@ void GameRenderer::renderLevel(float a, long_t deadline)
 		}
 
 		if (traced)
+		{
 			rt.composite(mc, a);
+			rt.beginRain();
+			renderRainSnow(a);
+			rt.endRain();
+			glDisable(GL_FOG);
+		}
 		else
 		{
 			setupFog(0);

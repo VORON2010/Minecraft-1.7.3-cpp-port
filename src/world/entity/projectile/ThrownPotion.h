@@ -14,6 +14,7 @@ public:
 
 	jstring getEncodeId() const override { return u"ThrownPotion"; }
 	int_t getPotionValue() const { return potionValue; }
+	void setPotionValue(int_t value) { potionValue = value; }
 
 protected:
 	float getGravity() const override { return 0.05f; }

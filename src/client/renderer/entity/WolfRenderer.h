@@ -10,4 +10,5 @@ public:
 protected:
 	float getBob(Mob &mob, float a) override;
 	void prepareModel(Mob &mob, float time, float speed, float a) override;
+	int_t prepareArmorFlags(Mob &mob, int_t layer, float a) override;
 };

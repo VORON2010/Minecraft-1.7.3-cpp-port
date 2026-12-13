@@ -51,7 +51,12 @@ void Explosion::doExplosionA()
 						{
 							Tile *tile = Tile::tiles[tileId];
 							if (tile != nullptr)
-								power -= (tile->getExplosionResistance(exploder) + 0.3f) * step;
+							{
+								float resistance = tile->getExplosionResistance(exploder);
+								if (exploder != nullptr)
+									resistance = exploder->getTileExplosionResistance(*tile, resistance);
+								power -= (resistance + 0.3f) * step;
+							}
 						}
 
 						if (power > 0.0f)

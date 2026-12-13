@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "world/entity/Mob.h"
+#include "world/entity/monster/Enderman.h"
 #include "world/entity/player/Player.h"
 #include "world/item/Items.h"
 #include "world/item/Item.h"
@@ -42,6 +43,25 @@ EntityArrow::EntityArrow(Level &level, Mob &owner, float power) : EntityArrow(le
 	zd = Mth::cos(yRot * Mth::DEGRAD) * Mth::cos(xRot * Mth::DEGRAD);
 	yd = -Mth::sin(xRot * Mth::DEGRAD);
 	setArrowHeading(xd, yd, zd, power * 1.5f, 1.0f);
+}
+
+EntityArrow::EntityArrow(Level &level, Mob &owner, Mob &target, float speed, float divergence) : EntityArrow(level)
+{
+	this->owner = level.getEntityRef(owner);
+	doesArrowBelongToPlayer = owner.isPlayer();
+	y = owner.y + owner.getHeadHeight() - 0.1f;
+	double dx = target.x - owner.x;
+	double dy = target.bb.y0 + target.bbHeight / 3.0f - y;
+	double dz = target.z - owner.z;
+	double flat = Mth::sqrt(dx * dx + dz * dz);
+	if (flat < 1.0E-7)
+		return;
+	float yaw = static_cast<float>(std::atan2(dz, dx) * 180.0 / Mth::PI) - 90.0f;
+	float pitch = static_cast<float>(-(std::atan2(dy, flat) * 180.0 / Mth::PI));
+	moveTo(owner.x + dx / flat, y, owner.z + dz / flat, yaw, pitch);
+	heightOffset = 0.0f;
+	float lift = static_cast<float>(flat) * 0.2f;
+	setArrowHeading(dx, dy + lift, dz, speed, divergence);
 }
 
 void EntityArrow::setArrowHeading(double xd, double yd, double zd, float speed, float spread)
@@ -163,11 +183,20 @@ void EntityArrow::tick()
 		{
 			Entity *damageSource = ownerRef.get();
 			float speed = Mth::sqrt(xd * xd + yd * yd + zd * zd);
-			int_t damage = static_cast<int_t>(std::ceil(static_cast<double>(speed) * 2.0));
+			int_t hitDamage = static_cast<int_t>(std::ceil(static_cast<double>(speed) * damage));
 			if (critArrow)
-				damage += random.nextInt(damage / 2 + 2);
+				hitDamage += random.nextInt(hitDamage / 2 + 2);
+			// 1.5.2: a burning arrow sets what it hits on fire (not endermen)
+			if (onFire > 0 && dynamic_cast<Enderman *>(hit.entity.get()) == nullptr)
+				hit.entity->setOnFire(5);
 			Entity::damageProjectile = this;
-			bool damaged = hit.entity->hurt(damageSource != nullptr ? damageSource : this, damage);
+			bool damaged = hit.entity->hurt(damageSource != nullptr ? damageSource : this, hitDamage);
+			if (damaged && punchLevel > 0 && dynamic_cast<Mob *>(hit.entity.get()) != nullptr)
+			{
+				float flat = Mth::sqrt(xd * xd + zd * zd);
+				if (flat > 0.0f)
+					hit.entity->push(xd * punchLevel * 0.6f / flat, 0.1, zd * punchLevel * 0.6f / flat);
+			}
 			// 1.5.2: the shooter hears a ding when an arrow hits another player
 			if (damaged && dynamic_cast<Player *>(hit.entity.get()) != nullptr && dynamic_cast<Player *>(ownerRef.get()) != nullptr && hit.entity != ownerRef)
 				level.playSoundEffect(ownerRef->x, ownerRef->y + ownerRef->getHeadHeight(), ownerRef->z, u"random.successful_hit", 0.18f, 0.45f);
@@ -284,6 +313,7 @@ void EntityArrow::addAdditionalSaveData(CompoundTag &tag)
 	tag.putByte(u"inData", static_cast<byte_t>(inData));
 	tag.putByte(u"shake", static_cast<byte_t>(arrowShake));
 	tag.putByte(u"inGround", static_cast<byte_t>(inGround ? 1 : 0));
+	tag.putDouble(u"damage", damage);
 	tag.putBoolean(u"player", doesArrowBelongToPlayer);
 }
 
@@ -296,5 +326,7 @@ void EntityArrow::readAdditionalSaveData(CompoundTag &tag)
 	inData = tag.getByte(u"inData") & 255;
 	arrowShake = tag.getByte(u"shake") & 255;
 	inGround = tag.getByte(u"inGround") == 1;
+	if (tag.contains(u"damage"))
+		damage = tag.getDouble(u"damage");
 	doesArrowBelongToPlayer = tag.getBoolean(u"player");
 }

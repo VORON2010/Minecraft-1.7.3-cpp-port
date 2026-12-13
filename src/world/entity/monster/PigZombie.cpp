@@ -6,15 +6,6 @@
 #include "world/item/Items.h"
 #include "world/level/Level.h"
 
-namespace
-{
-	ItemInstance &pigZombieHeldItem()
-	{
-		static ItemInstance held(Items::swordGold->getShiftedIndex(), 1, 0);
-		return held;
-	}
-}
-
 PigZombie::PigZombie(Level &level) : Zombie(level)
 {
 	textureName = u"/mob/pigzombie.png";
@@ -53,10 +44,6 @@ bool PigZombie::canSpawn()
 	return level.difficulty > 0 && level.isUnobstructed(bb) && level.getCubes(*this, bb).empty() && !level.containsAnyLiquid(bb);
 }
 
-ItemInstance *PigZombie::getCarriedItem()
-{
-	return &pigZombieHeldItem();
-}
 
 void PigZombie::addAdditionalSaveData(CompoundTag &tag)
 {
@@ -113,4 +100,30 @@ void PigZombie::dropDeathLoot()
 	count = random.nextInt(2 + lootBonus);
 	for (int_t i = 0; i < count; i++)
 		spawnAtLocation(ItemInstance(Items::goldNugget->getShiftedIndex(), 1, 0), 0.0f);
+}
+
+void PigZombie::dropRareDeathLoot(int_t chance)
+{
+	(void)chance;
+	spawnAtLocation(ItemInstance(Items::ingotGold->getShiftedIndex(), 1, 0), 0.0f);
+}
+
+void PigZombie::populateDefaultEquipmentSlots()
+{
+	setEquipment(0, ItemInstance(Items::swordGold->getShiftedIndex(), 1, 0));
+}
+
+void PigZombie::setEntityVariety()
+{
+	Zombie::setEntityVariety();
+	setVillager(false);
+}
+
+int_t PigZombie::getAttackDamage(Entity &target)
+{
+	ItemInstance *held = getCarriedItem();
+	int_t damage = 5;
+	if (held != nullptr && held->getItem() != nullptr)
+		damage += held->getItem()->getAttackDamage(*held, target);
+	return damage;
 }

@@ -6,6 +6,7 @@
 #include "world/entity/ai/PathNavigation.h"
 #include "world/entity/ai/RandomPos.h"
 #include "world/entity/PathfinderMob.h"
+#include "world/entity/animal/TamableAnimal.h"
 #include "world/entity/npc/Villager.h"
 #include "world/entity/player/Player.h"
 #include "world/level/Level.h"
@@ -65,6 +66,10 @@ bool AvoidEntityGoal::canUse()
 {
 	if (avoidPlayers)
 	{
+		// a tamed animal does not run from players
+		auto *tamable = dynamic_cast<TamableAnimal *>(&mob);
+		if (tamable != nullptr && tamable->isTame())
+			return false;
 		toAvoid = mob.level.getNearestPlayer(mob, maxDist);
 		if (toAvoid == nullptr)
 			return false;
@@ -577,4 +582,88 @@ bool RandomStrollGoal::canContinueToUse()
 void RandomStrollGoal::start()
 {
 	mob.getNavigation().moveTo(wantedX, wantedY, wantedZ, speed);
+}
+
+// ---- BreakDoorGoal ----
+
+BreakDoorGoal::BreakDoorGoal(Mob &mob) : mob(mob)
+{
+}
+
+bool BreakDoorGoal::findDoor()
+{
+	// AbstractDoorInteractGoal.canStart
+	if (!mob.horizontalCollision)
+		return false;
+	PathNavigation &nav = mob.getNavigation();
+	NavPath *path = nav.getPath();
+	if (path == nullptr || path->isDone() || !nav.getCanOpenDoors())
+		return false;
+	for (int_t i = 0; i < std::min(path->getIndex() + 2, path->getSize()); ++i)
+	{
+		Node *node = path->get(i);
+		doorX = node->x;
+		doorY = node->y + 1;
+		doorZ = node->z;
+		if (mob.distanceToSqr(doorX, mob.y, doorZ) > 2.25)
+			continue;
+		if (mob.level.getTile(doorX, doorY, doorZ) == Tile::doorWood.id)
+			return true;
+	}
+	doorX = Mth::floor(mob.x);
+	doorY = Mth::floor(mob.y + 1.0);
+	doorZ = Mth::floor(mob.z);
+	return mob.level.getTile(doorX, doorY, doorZ) == Tile::doorWood.id;
+}
+
+bool BreakDoorGoal::isDoorOpen() const
+{
+	int_t data = mob.level.getData(doorX, doorY, doorZ);
+	if ((data & 8) != 0)
+		data = mob.level.getData(doorX, doorY - 1, doorZ);
+	return (data & 4) != 0;
+}
+
+bool BreakDoorGoal::canUse()
+{
+	return findDoor() && !isDoorOpen();
+}
+
+bool BreakDoorGoal::canContinueToUse()
+{
+	double dist = mob.distanceToSqr(doorX, doorY, doorZ);
+	return breakTime <= 240 && mob.level.getTile(doorX, doorY, doorZ) == Tile::doorWood.id && !isDoorOpen() && dist < 4.0;
+}
+
+void BreakDoorGoal::start()
+{
+	passed = false;
+	doorOpenDirX = static_cast<float>(doorX + 0.5f - mob.x);
+	doorOpenDirZ = static_cast<float>(doorZ + 0.5f - mob.z);
+	breakTime = 0;
+}
+
+void BreakDoorGoal::stop()
+{
+	lastBreakProgress = -1;
+}
+
+void BreakDoorGoal::tick()
+{
+	float dx = static_cast<float>(doorX + 0.5f - mob.x);
+	float dz = static_cast<float>(doorZ + 0.5f - mob.z);
+	if (doorOpenDirX * dx + doorOpenDirZ * dz < 0.0f)
+		passed = true;
+	if (mob.getRandom().nextInt(20) == 0)
+		mob.level.levelEvent(1010, doorX, doorY, doorZ, 0);
+	++breakTime;
+	int_t progress = static_cast<int_t>(breakTime / 240.0f * 10.0f);
+	if (progress != lastBreakProgress)
+		lastBreakProgress = progress;
+	if (breakTime == 240 && mob.level.difficulty == 3)
+	{
+		mob.level.setTile(doorX, doorY, doorZ, 0);
+		mob.level.levelEvent(1012, doorX, doorY, doorZ, 0);
+		mob.level.levelEvent(2001, doorX, doorY, doorZ, Tile::doorWood.id);
+	}
 }

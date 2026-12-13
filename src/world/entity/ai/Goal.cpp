@@ -35,6 +35,27 @@ void GoalSelector::removeGoal(Goal *goal)
 	}
 }
 
+std::unique_ptr<Goal> GoalSelector::releaseGoal(Goal *goal)
+{
+	std::unique_ptr<Goal> released;
+	for (auto it = goals.begin(); it != goals.end(); ++it)
+	{
+		Entry *entry = it->get();
+		if (entry->goal.get() != goal)
+			continue;
+		auto r = std::find(running.begin(), running.end(), entry);
+		if (r != running.end())
+		{
+			goal->stop();
+			running.erase(r);
+		}
+		released = std::move(entry->goal);
+		goals.erase(it);
+		break;
+	}
+	return released;
+}
+
 void GoalSelector::tick()
 {
 	std::vector<Entry *> toStart;

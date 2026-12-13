@@ -24,6 +24,7 @@ class ItemInstance;
 class Level;
 class Material;
 class Player;
+class Tile;
 
 class Entity
 {
@@ -106,6 +107,8 @@ public:
 
 	int_t flameTime = 1;
 	int_t onFire = 0;
+	// 1.5.2 setOnFireFor: burn for at least this many seconds
+	void setOnFire(int_t seconds) { int_t ticks = seconds * 20; if (onFire < ticks) onFire = ticks; }
 
 protected:
 	int_t airCapacity = TOTAL_AIR_SUPPLY;
@@ -212,6 +215,8 @@ public:
 	void moveRelative(float x, float z, float acc);
 
 	virtual float getBrightness(float a);
+	// 1.5.2 Entity.getBlastResistance: how hard a tile is for this entity's own explosion
+	virtual float getTileExplosionResistance(Tile &tile, float resistance) { (void)tile; return resistance; }
 
 	void absMoveTo(double x, double y, double z, float yRot, float xRot);
 	void moveTo(double x, double y, double z, float yRot, float xRot);

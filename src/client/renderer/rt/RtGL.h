@@ -36,6 +36,12 @@
 #ifndef GL_HALF_FLOAT
 #define GL_HALF_FLOAT 0x140B
 #endif
+#ifndef GL_COLOR_ATTACHMENT1
+#define GL_COLOR_ATTACHMENT1 0x8CE1
+#endif
+#ifndef GL_COLOR
+#define GL_COLOR 0x1800
+#endif
 #ifndef GL_RED
 #define GL_RED 0x1903
 #endif
@@ -61,6 +67,10 @@ namespace rtgl
 	extern PFNBINDVERTEXARRAY BindVertexArray;
 	using PFNGENERATEMIPMAP = void(APIENTRY *)(GLenum);
 	extern PFNGENERATEMIPMAP GenerateMipmap;
+	using PFNDRAWBUFFERS = void(APIENTRY *)(GLsizei, const GLenum *);
+	using PFNCLEARBUFFERFV = void(APIENTRY *)(GLenum, GLint, const GLfloat *);
+	extern PFNDRAWBUFFERS DrawBuffers;
+	extern PFNCLEARBUFFERFV ClearBufferfv;
 
 	/// грузит функции и проверяет версию контекста.
 	/// @return true, если всё есть и контекст не ниже 3.3

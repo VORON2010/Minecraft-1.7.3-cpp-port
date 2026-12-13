@@ -15,6 +15,9 @@ public:
 	float getHeadHeight() override;
 	bool hurt(Entity *source, int_t damage) override;
 	bool canSpawn() override;
+	// 1.5.2 MonsterEntity.tryDamage: strength, weakness and the enchantments on the held item
+	bool doHurtTarget(Entity &target) override;
+	virtual int_t getAttackDamage(Entity &target) { (void)target; return attackDamage; }
 
 protected:
 	std::shared_ptr<Entity> findAttackTarget() override;

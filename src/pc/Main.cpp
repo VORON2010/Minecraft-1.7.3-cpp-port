@@ -15,6 +15,7 @@
 #include "tools/EndSmoke.h"
 #include "tools/AlchemySmoke.h"
 #include "tools/VillagerSmoke.h"
+#include "tools/Mobs152Smoke.h"
 #include "tools/ContentSmoke.h"
 #include "tools/MultiplayerScreenSmoke.h"
 #include "tools/NetworkSmoke.h"
@@ -96,6 +97,8 @@ int main(int argc, char *argv[])
 		return runEndSmoke();
 	if (argc >= 2 && std::strcmp(argv[1], "--alchemy-smoke") == 0)
 		return runAlchemySmoke();
+	if (argc >= 2 && std::strcmp(argv[1], "--mobs152-smoke") == 0)
+		return runMobs152Smoke();
 	if (argc >= 2 && std::strcmp(argv[1], "--villager-smoke") == 0)
 		return runVillagerSmoke();
 	if (argc >= 2 && std::strcmp(argv[1], "--content-smoke") == 0)

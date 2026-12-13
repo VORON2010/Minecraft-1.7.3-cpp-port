@@ -37,6 +37,12 @@ void PlayerRenderer::render(Entity &entity, double x, double y, double z, float 
 	armorParts2->holdingRightHand = humanoidModel->holdingRightHand;
 	armorParts1->sneaking = humanoidModel->sneaking;
 	armorParts2->sneaking = humanoidModel->sneaking;
+	if (mob.isUsingItem())
+	{
+		ItemInstance *used = mob.getUseItem();
+		if (used != nullptr && used->getItem() != nullptr && used->getItem()->getUseAnimation(*used) == UseAnim::BOW)
+			humanoidModel->aimingBow = armorParts1->aimingBow = armorParts2->aimingBow = true;
+	}
 
 	double yp = y - mob.heightOffset;
 	if (mob.isSneaking() && entityRenderDispatcher.player.get() != &mob)
@@ -58,6 +64,7 @@ void PlayerRenderer::render(Entity &entity, double x, double y, double z, float 
 	armorParts2->holdingRightHand = false;
 	armorParts1->sneaking = false;
 	armorParts2->sneaking = false;
+	humanoidModel->aimingBow = armorParts1->aimingBow = armorParts2->aimingBow = false;
 }
 
 
@@ -285,8 +292,12 @@ void PlayerRenderer::additionalRendering(Mob &mobBase, float a)
 }
 
 
+extern bool g_rtShadowPass;
+
 void PlayerRenderer::renderName(Player &player, double x, double y, double z)
 {
+	if (g_rtShadowPass)
+		return;
 	if (entityRenderDispatcher.options == nullptr || entityRenderDispatcher.options->hideGui ||
 		entityRenderDispatcher.player == nullptr || entityRenderDispatcher.player.get() == &player)
 		return;
