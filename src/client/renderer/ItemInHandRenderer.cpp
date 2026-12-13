@@ -1,5 +1,8 @@
 #include "pc/OpenGL.h"
 #include "client/renderer/ItemInHandRenderer.h"
+#include "client/renderer/rt/RayTracer.h"
+#include <algorithm>
+#include <cmath>
 
 #include "client/Minecraft.h"
 #include "client/Lighting.h"
@@ -19,6 +22,21 @@
 #include "world/level/MapData.h"
 #include "world/level/material/LiquidMaterial.h"
 #include "world/level/tile/FireTile.h"
+
+// с трассировкой рука рисуется поверх готового кадра светом игры, а вокруг свет уже свой:
+// стены в комнате и дно под водой светлее, чем по рампу беты. поднимаем тёмное
+static float handBrightness(Minecraft &mc, float br)
+{
+	if (!RayTracer::instance().active(mc))
+		return br;
+	float lifted = std::sqrt(std::max(br, 0.0f)) * 0.9f;
+	if (mc.player->isUnderLiquid(Material::water))
+	{
+		float day = 1.0f - mc.level->getSkyDarken(1.0f) / 11.0f;
+		lifted = std::max(lifted, 0.25f + 0.35f * day);
+	}
+	return std::max(br, std::min(lifted, 1.0f));
+}
 
 ItemInHandRenderer::ItemInHandRenderer(Minecraft &mc) : mc(mc)
 {
@@ -320,7 +338,7 @@ void ItemInHandRenderer::render(float a)
 	Lighting::turnOn();
 	glPopMatrix();
 
-	float br = mc.level->getBrightness(Mth::floor(localPlayer.x), Mth::floor(localPlayer.y), Mth::floor(localPlayer.z));
+	float br = handBrightness(mc, mc.level->getBrightness(Mth::floor(localPlayer.x), Mth::floor(localPlayer.y), Mth::floor(localPlayer.z)));
 	glColor4f(br, br, br, 1.0f);
 
 	ItemInstance item = selectedItem;
@@ -406,7 +424,7 @@ void ItemInHandRenderer::render(float a)
 			if (itemType != nullptr && itemType->shouldRotateAroundWhenRendering())
 				glRotatef(180.0f, 0.0f, 1.0f, 0.0f);
 			heldIconOverride = localPlayer.getItemIcon(item);
-			renderItem(item, localPlayer.getBrightness(1.0f));
+			renderItem(item, handBrightness(mc, localPlayer.getBrightness(1.0f)));
 			heldIconOverride = -1;
 			glDisable(GL_RESCALE_NORMAL);
 		}

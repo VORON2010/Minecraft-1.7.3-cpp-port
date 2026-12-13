@@ -62,6 +62,13 @@
 #include "lwjgl/Keyboard.h"
 
 #include "CrashHandler.h"
+#include "Facing.h"
+#include "world/item/Item.h"
+#include "world/item/ItemInstance.h"
+
+// тест: убрать факел в сцене cavebreak через столько тиков
+static int g_untorch = 0;
+static int_t g_untorchPos[3] = {};
 
 const jstring Minecraft::VERSION_STRING = u"C++ CRAFT " + SharedConstants::VERSION_STRING;
 
@@ -1038,6 +1045,9 @@ void Minecraft::tick()
 		}
 	}
 
+	if (g_untorch > 0 && level != nullptr && --g_untorch == 0)
+		level->setTile(g_untorchPos[0], g_untorchPos[1], g_untorchPos[2], 0);
+
 	if (testSceneTicks > 0 && level != nullptr && player != nullptr && --testSceneTicks == 0)
 	{
 		buildTestScene();
@@ -1791,6 +1801,87 @@ void Minecraft::buildTestScene()
 			level->setTileAndData(px - 3, y0 + 2, pz + 9, 50, 4);
 		level->setTileAndData(px - 1, y0 + 1, pz + 8, 42, 0);
 		player->moveTo(px + 0.5, y0 + 1 + player->heightOffset, pz + 0.5, 0.0f, 12.0f);
+		player->yRotO = player->yRot;
+		player->xRotO = player->xRot;
+		return;
+	}
+	if (sceneKind != nullptr && std::string(sceneKind) == "skull")
+	{
+		// головы: пять типов на полу, одна на стене, игрок смотрит сверху-сбоку
+		for (int_t x = px - 4; x <= px + 4; x++)
+			for (int_t z = pz - 1; z <= pz + 7; z++)
+				for (int_t y = y0; y <= y0 + 5; y++)
+					level->setTileAndData(x, y, z, y == y0 ? 1 : (z == pz + 7 && y <= y0 + 3 ? 4 : 0), 0);
+		for (int_t i = 0; i < 5; i++)
+		{
+			ItemInstance st(Items::skull->getShiftedIndex(), 1, i);
+			Items::skull->useOn(st, *player, *level, px - 2 + i, y0, pz + 3, Facing::UP);
+		}
+		ItemInstance wall(Items::skull->getShiftedIndex(), 1, 4);
+		Items::skull->useOn(wall, *player, *level, px, y0 + 2, pz + 7, Facing::NORTH);
+		player->moveTo(px + 0.5, y0 + 1 + player->heightOffset, pz + 0.5, 0.0f, 35.0f);
+		player->yRotO = player->yRot;
+		player->xRotO = player->xRot;
+		return;
+	}
+	if (sceneKind != nullptr && std::string(sceneKind).rfind("cave", 0) == 0)
+	{
+		// шахта: закрытая каменная комната под толстой крышей, факел на стене.
+		// cavebreak - факел убирается через B173_UNTORCH тиков (проверка, как гаснет свет)
+		int_t base = 30;
+		for (int_t x = px - 6; x <= px + 6; x++)
+			for (int_t z = pz - 3; z <= pz + 9; z++)
+				for (int_t y = base - 1; y <= base + 8; y++)
+				{
+					bool wall = x == px - 6 || x == px + 6 || z == pz - 3 || z == pz + 9 || y == base - 1 || y >= base + 5;
+					level->setTileAndData(x, y, z, wall ? 1 : 0, 0);
+				}
+		for (int_t x = px - 2; x <= px + 2; x++)
+			level->setTileAndData(x, base, pz + 8, 15, 0);
+		level->setTileAndData(px, base + 2, pz + 8, 50, 4);
+		player->moveTo(px + 0.5, base + player->heightOffset, pz + 0.5, 0.0f, 10.0f);
+		player->yRotO = player->yRot;
+		player->xRotO = player->xRot;
+		if (std::string(sceneKind) == "cavebreak")
+		{
+			const char *ut = std::getenv("B173_UNTORCH");
+			g_untorch = ut != nullptr ? std::atoi(ut) : 60;
+			g_untorchPos[0] = px; g_untorchPos[1] = base + 2; g_untorchPos[2] = pz + 8;
+		}
+		return;
+	}
+	if (sceneKind != nullptr && std::string(sceneKind) == "grove")
+	{
+		// роща для лучей сквозь листву: ровная трава, деревья с плотными кронами и просветами
+		for (int_t x = px - 16; x <= px + 16; x++)
+			for (int_t z = pz - 16; z <= pz + 16; z++)
+			{
+				level->setTile(x, y0 - 1, z, 3);
+				level->setTile(x, y0, z, 2);
+				for (int_t y = y0 + 1; y <= y0 + 14; y++)
+					level->setTile(x, y, z, 0);
+			}
+		const int_t trees[][2] = { { -6, -5 }, { 1, -9 }, { 7, -4 }, { -9, 3 }, { -3, 6 }, { 5, 5 }, { 10, 10 }, { -11, -11 }, { 12, -12 }, { 0, 12 }, { -13, 9 }, { 13, 1 } };
+		for (const auto &t : trees)
+		{
+			int_t tx = px + t[0], tz = pz + t[1];
+			int_t h = 5 + ((t[0] * 7 + t[1] * 13) & 1);
+			for (int_t y = y0 + 1; y <= y0 + h; y++)
+				level->setTile(tx, y, tz, 17);
+			for (int_t dx = -3; dx <= 3; dx++)
+				for (int_t dz = -3; dz <= 3; dz++)
+					for (int_t dy = -2; dy <= 2; dy++)
+					{
+						int_t r2 = dx * dx + dz * dz + dy * dy * 2;
+						int_t hsh = (tx + dx) * 73856093 ^ (y0 + h + dy) * 19349663 ^ (tz + dz) * 83492791;
+						if (r2 > 10 || (r2 > 6 && (hsh & 3) == 0))
+							continue;
+						int_t y = y0 + h + dy;
+						if (level->getTile(tx + dx, y, tz + dz) == 0)
+							level->setTile(tx + dx, y, tz + dz, 18);
+					}
+		}
+		player->moveTo(px + 0.5, y0 + 1 + player->heightOffset, pz + 0.5, 0.0f, 0.0f);
 		player->yRotO = player->yRot;
 		player->xRotO = player->xRot;
 		return;

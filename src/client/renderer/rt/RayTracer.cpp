@@ -19,6 +19,7 @@
 #include "world/entity/Mob.h"
 #include "world/entity/player/Player.h"
 #include "world/level/Level.h"
+#include "world/level/LightLayer.h"
 #include "world/level/chunk/LevelChunk.h"
 #include "world/level/dimension/Dimension.h"
 #include "world/level/material/Material.h"
@@ -39,6 +40,45 @@
 // пятно-тень игры не нужно и в обычном кадре с трассировкой: там есть настоящая
 bool g_rtShadowPass = false;
 bool g_rtNoBlob = false;
+
+namespace
+{
+// где недавно поменялся свет блоков: шейдер непрямого света там забывает историю
+struct LightKick
+{
+	int x, y, z;
+	Uint32 t;
+};
+LightKick g_kicks[8];
+int g_kickN = 0;
+const Uint32 KICK_MS = 900;
+// свет каждой клетки тома, каким его залили в прошлый раз (сравнить с новым)
+std::vector<std::uint8_t> g_lightCache;
+
+void addKick(int x, int y, int z)
+{
+	Uint32 now = SDL_GetTicks();
+	int oldest = 0;
+	for (int i = 0; i < g_kickN; i++)
+	{
+		LightKick &k = g_kicks[i];
+		if (std::abs(k.x - x) + std::abs(k.y - y) + std::abs(k.z - z) < 8)
+		{
+			k.x = (k.x + x) / 2;
+			k.y = (k.y + y) / 2;
+			k.z = (k.z + z) / 2;
+			k.t = now;
+			return;
+		}
+		if (k.t < g_kicks[oldest].t)
+			oldest = i;
+	}
+	if (g_kickN < 8)
+		g_kicks[g_kickN++] = { x, y, z, now };
+	else
+		g_kicks[oldest] = { x, y, z, now };
+}
+}
 
 namespace
 {
@@ -638,8 +678,16 @@ void RayTracer::markDirty(int x0, int z0, int x1, int z1)
 
 void RayTracer::uploadColumn(Level &level, int cx, int cz)
 {
-	Slot &s = slots[(cz & (SLOTS - 1)) * SLOTS + (cx & (SLOTS - 1))];
+	int si = (cz & (SLOTS - 1)) * SLOTS + (cx & (SLOTS - 1));
+	Slot &s = slots[si];
 	bool loaded = level.hasChunkAt(cx * 16, 64, cz * 16);
+	const size_t colCells = 16 * VOL_Y * 16;
+	if (g_lightCache.size() != colCells * SLOTS * SLOTS)
+		g_lightCache.assign(colCells * SLOTS * SLOTS, 0);
+	std::uint8_t *cache = &g_lightCache[si * colCells];
+	// тот же чанк заливается заново: сравниваем свет, чтобы знать, где он поменялся
+	bool same = s.cx == cx && s.cz == cz && s.filled;
+	long long sx = 0, sy = 0, sz = 0, changed = 0;
 	std::shared_ptr<LevelChunk> chunk = loaded ? level.getChunk(cx, cz) : nullptr;
 	if (chunk)
 	{
@@ -652,7 +700,18 @@ void RayTracer::uploadColumn(Level &level, int cx, int cz)
 					p[1] = static_cast<std::uint8_t>(chunk->data.get(x, y, z));
 					p[2] = static_cast<std::uint8_t>((chunk->skyLight.get(x, y, z) << 4) | chunk->blockLight.get(x, y, z));
 					p[3] = 0;
+					size_t ci = (z * VOL_Y + y) * 16 + x;
+					if (same && cache[ci] != p[2])
+					{
+						sx += x;
+						sy += y;
+						sz += z;
+						changed++;
+					}
+					cache[ci] = p[2];
 				}
+		if (changed > 0)
+			addKick(cx * 16 + static_cast<int>(sx / changed), static_cast<int>(sy / changed), cz * 16 + static_cast<int>(sz / changed));
 	}
 	else
 	{
@@ -955,6 +1014,26 @@ void RayTracer::composite(Minecraft &mc, float a)
 	glActiveTexture(GL_TEXTURE0 + 18);
 	glBindTexture(GL_TEXTURE_2D, shadowOn ? shadowTex : 0);
 
+	// метки смены света, относительно камеры; старые выбрасываем
+	float kick[32] = {};
+	int kickN = 0;
+	{
+		Uint32 now = SDL_GetTicks();
+		int keep = 0;
+		for (int i = 0; i < g_kickN; i++)
+			if (now - g_kicks[i].t < KICK_MS)
+				g_kicks[keep++] = g_kicks[i];
+		g_kickN = keep;
+		for (int i = 0; i < g_kickN; i++)
+		{
+			kick[kickN * 4 + 0] = static_cast<float>(g_kicks[i].x - camBlock[0]) + 0.5f;
+			kick[kickN * 4 + 1] = static_cast<float>(g_kicks[i].y - camBlock[1]) + 0.5f;
+			kick[kickN * 4 + 2] = static_cast<float>(g_kicks[i].z - camBlock[2]) + 0.5f;
+			kick[kickN * 4 + 3] = 1.0f;
+			kickN++;
+		}
+	}
+
 	auto common = [&](GLuint prog)
 	{
 		auto loc = [&](const char *n) { return glGetUniformLocation(prog, n); };
@@ -996,6 +1075,8 @@ void RayTracer::composite(Minecraft &mc, float a)
 		glUniform1i(loc("uEntShadow"), 18);
 		glUniform1i(loc("uEntShadowOn"), shadowOn);
 		glUniformMatrix4fv(loc("uEntShadowMat"), 1, GL_FALSE, shadowMat);
+		glUniform4fv(loc("uKick"), 8, kick);
+		glUniform1i(loc("uKickCount"), kickN);
 	};
 
 	// 0: атмосфера. пропускание и многократное рассеяние зависят только от погоды
@@ -1176,6 +1257,15 @@ void RayTracer::composite(Minecraft &mc, float a)
 		glUniform1f(glGetUniformLocation(adaptProgram, "uTopLevel"), static_cast<float>(levels));
 		glUniform1f(glGetUniformLocation(adaptProgram, "uRate"), 0.035f);
 		glUniform1f(glGetUniformLocation(adaptProgram, "uNight"), night);
+		// небо у глаза (0 - под землёй), сглажено: при входе в пещеру глаз привыкает постепенно
+		static float eyeSky = 1.0f;
+		{
+			float raw = level.getBrightness(LightLayer::Sky, camBlock[0], camBlock[1], camBlock[2]) / 15.0f;
+			if (camBlock[1] >= 128)
+				raw = 1.0f;
+			eyeSky += (raw - eyeSky) * 0.04f;
+		}
+		glUniform1f(glGetUniformLocation(adaptProgram, "uEyeSky"), eyeSky);
 		glDrawArrays(GL_TRIANGLES, 0, 3);
 		expCur ^= 1;
 		glViewport(0, 0, width, height);

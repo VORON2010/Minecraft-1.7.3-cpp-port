@@ -710,7 +710,9 @@ void InventoryScreen::handleSlotClick(int_t slot, int_t buttonNum)
 			auto *carriedArmor = dynamic_cast<ItemArmor *>(stackItem);
 			if (carriedArmor != nullptr)
 				return carriedArmor->armorType == armorDisplaySlot;
-			return armorDisplaySlot == 0 && stack.itemID == Tile::pumpkin.id;
+			// на голову ещё тыква и головы мобов
+			return armorDisplaySlot == 0 && (stack.itemID == Tile::pumpkin.id
+				|| (Items::skull != nullptr && stack.itemID == Items::skull->getShiftedIndex()));
 		};
 
 		if (carried != nullptr && !carried->isEmpty() && !isValidArmorItem(*carried))
@@ -720,7 +722,9 @@ void InventoryScreen::handleSlotClick(int_t slot, int_t buttonNum)
 		{
 			if (carried == nullptr || carried->isEmpty())
 				return;
-			armorSlot = ItemInstance(carried->itemID, 1, carried->itemDamage);
+			// копия целиком: у головы игрока в теге ник
+			armorSlot = *carried;
+			armorSlot.stackSize = 1;
 			carried->stackSize--;
 			if (carried->isEmpty())
 				inventory.setCarriedNull();

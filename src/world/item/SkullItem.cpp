@@ -33,7 +33,11 @@ bool SkullItem::useOn(ItemInstance &stack, Player &player, Level &level, int_t x
 	if (!Tile::skull.mayPlace(level, x, y, z))
 		return false;
 
-	level.setTileAndData(x, y, z, Tile::skull.id, side);
+	if (!level.setTileAndData(x, y, z, Tile::skull.id, side))
+		return false;
+	// звук постановки, как у обычных блоков
+	if (StepSound *ss = Tile::skull.soundType)
+		level.playSoundEffect(x + 0.5f, y + 0.5f, z + 0.5f, ss->getPlaceSound(), (ss->getVolume() + 1.0f) / 2.0f, ss->getPitch() * 0.8f);
 	int_t rotation = 0;
 	if (side == 1)
 		rotation = Mth::floor(static_cast<double>(player.yRot * 16.0f / 360.0f) + 0.5) & 15;

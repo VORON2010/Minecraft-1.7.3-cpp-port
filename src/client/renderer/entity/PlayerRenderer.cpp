@@ -1,6 +1,8 @@
 #include "client/renderer/entity/PlayerRenderer.h"
 
 #include "client/renderer/Textures.h"
+#include "client/model/SkullModel.h"
+#include "nbt/CompoundTag.h"
 #include "client/renderer/ItemInHandRenderer.h"
 #include "client/renderer/Tesselator.h"
 #include "client/renderer/entity/EntityRenderDispatcher.h"
@@ -177,6 +179,21 @@ void PlayerRenderer::additionalRendering(Mob &mobBase, float a)
 			glScalef(s, -s, s);
 		}
 		HeldItemRenderer::render(*textures, tileRenderer, headItem, mob.getBrightness(1.0f));
+		glPopMatrix();
+	}
+	else if (!headItem.isEmpty() && Items::skull != nullptr && headItem.itemID == Items::skull->getShiftedIndex())
+	{
+		// голова моба на голове игрока (1.5.2 RenderPlayer)
+		glPushMatrix();
+		humanoidModel->head.translateTo(1.0f / 16.0f);
+		float s = 1.0625f;
+		glScalef(s, -s, -s);
+		float br = mob.getBrightness(1.0f);
+		glColor3f(br, br, br);
+		jstring owner;
+		if (headItem.otherTag != nullptr && headItem.otherTag->contains(u"SkullOwner"))
+			owner = headItem.otherTag->getString(u"SkullOwner");
+		SkullRenderer::render(-0.5f, 0.0f, -0.5f, 1, 180.0f, headItem.itemDamage, owner, *textures);
 		glPopMatrix();
 	}
 

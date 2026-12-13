@@ -87,7 +87,10 @@ bool ArmorSlot::mayPlace(const ItemInstance &item) const
 {
 	if (auto *armor = dynamic_cast<ItemArmor *>(item.getItem()))
 		return armor->armorType == armorType;
-	return item.itemID == Tile::pumpkin.id && armorType == 0;
+	// на голову, кроме шлема: тыква и головы мобов (как в 1.5.2)
+	if (armorType != 0)
+		return false;
+	return item.itemID == Tile::pumpkin.id || (Items::skull != nullptr && item.itemID == Items::skull->getShiftedIndex());
 }
 
 CraftingSlot::CraftingSlot(Player &player, IInventory &craftMatrix, IInventory &result,
